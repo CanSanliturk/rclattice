@@ -945,6 +945,20 @@ the thin-nonlinear-beam lattice instability, D34).
   mmap + `np.fromstring`, never `json.load`; the report's matched-displacement table is still the raw
   window (D110: it read 1.182x at 17 mm on ringing, smoothed 1.114x).
 
+- RW2 D118 — WHY THE PLATEAU IS FLAT + THE DISPLACEMENT-AXIS CORRECTION (2026-11-03): bars harden
+  (+49 kN·m, 1.22 f_y at 2.6% strain = the real coupon); the two corner struts on the 0.2 f'c floor
+  (−32) and P·Δ (+25, M = V·H + P·Δ holds to 0.3 kN·m) absorb it. **The digitized record's x-axis is
+  the FLEXURAL displacement (Orakcal & Wallace Table 1 col. c: 70.6 mm at the 2.5% level, record extent
+  ±71 mm), while the protocol levels and the model's u are the APPLIED displacement (col. a: 86.2 mm)**
+  — so every matched-displacement table since D110 over-reads the test by 12–24% in displacement.
+  Compare PER PROTOCOL LEVEL instead: C is 1.06/1.04× the test at the 1.0% level, 0.98/0.99 at 1.5%,
+  0.93/0.95 at 2.0%, 0.90/0.89 at 2.5% (peak-vs-peak 0.900× unchanged). P·Δ accounting (rods anchored
+  to the floor?) is worth ≤ 4.3% at 68 mm, UNRESOLVED. Option B redefined as `--gfc-be <N/mm>`
+  (schema v6): compressive fracture energy of the confined boundary grade through the existing
+  regularizer (195 N/mm = the source's −1,280 MPa/strain line over its 229 mm gauge; boundary epsU
+  0.0246 → 0.227); the SLOPE alone is inert (0.3%), Gfc predicted ≤ 3%. Needs `--materials measured`
+  + `--comp crushing`.
+
 Not yet: the aydin_aldemir_wall replica bond run (staged: `preflight.py --bond --explicit`, then
 `run.py --elastic --bond`, then `run.py --drift 0.0025 --bond --explicit`), and its
 cyclic/gauge/replot/compare scripts; the WSH3 cyclic run itself (staged: `cyclic.py --drift 0.0102 --gf-factor 2`, and see the

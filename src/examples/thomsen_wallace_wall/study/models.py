@@ -116,6 +116,23 @@ def apply_material_overrides(params: dict) -> dict | None:
     return out or None
 
 
+def gfc_boundary(params: dict) -> float | None:
+    """`--gfc-be`: compressive fracture energy (N/mm) of the CONFINED boundary grade, D118 option B.
+
+    0 (the default) leaves the regularizer's 250*Gf = 18.75 N/mm, so no earlier run changes. The
+    boundary zone only exists under `--materials measured` (D110), so the flag is refused without it
+    rather than silently doing nothing (the D112 lesson)."""
+    g = float(params.get("gfc_be", 0.0))
+    if g <= 0.0:
+        return None
+    if params.get("materials") != "measured":
+        raise SystemExit("--gfc-be needs --materials measured: the confined boundary zone it acts on "
+                         "exists only there (D110); under nominal materials it would be a no-op")
+    if params["comp"] != "crushing":
+        raise SystemExit("--gfc-be acts on Concrete02's crushing branch: use --comp crushing")
+    return g
+
+
 def steel_b(params: dict) -> float | None:
     """`--steel-b` override, or None to leave each grade's own b alone.
 
@@ -146,6 +163,7 @@ def build(params: dict):
         steel_b=steel_b(params), length=length, height=height,
         top_band=float(params["top_band"]), top_band_pitch=float(params["top_band_pitch"]),
         hoop_to_edge=bool(params.get("hoop_edge", False)),
+        gfc_boundary=gfc_boundary(params),
         **bond_kwargs(params))
     gff = gf_factor(params)
     meta = {
@@ -166,6 +184,7 @@ def build(params: dict):
         "top_band_mm": float(params["top_band"]),
         "top_band_pitch_mm": float(params["top_band_pitch"]),
         "hoop_to_edge": bool(params.get("hoop_edge", False)),
+        "gfc_boundary_N_per_mm": gfc_boundary(params),
         "gf_factor": gff,
         "material_overrides": overrides,
         "area_mm2": cal.area,

@@ -125,6 +125,7 @@ def wall_lattice(
     top_band: float = 0.0,
     top_band_pitch: float = TOP_BAND_PITCH,
     hoop_to_edge: bool = False,
+    gfc_boundary: float | None = None,
 ):
     """The calibrated RC lattice on either grid. `nonlinear=False` gives the elastic twin.
 
@@ -133,6 +134,7 @@ def wall_lattice(
     caps it); `steel_rupture` wraps Steel02 in MinMax; `concrete_residual` lowers the crushing floor
     ON THE GRADE (D91); `bond` gives each bar its own nodes tied by a full-area ring with Aydin's
     elastic-brittle law at residual `bond_residual`, irreversible when `bond_damage`.
+    `gfc_boundary` (D118) gives the confined boundary grade its own compressive fracture energy.
     """
     if nonlinear and material == "aydin":
         cap = {} if fc_cap is None else {"fc_cap": fc_cap, "rsm": False}
@@ -143,8 +145,15 @@ def wall_lattice(
     elif nonlinear:
         crush_grade = {z: dataclasses.replace(g, fcu=concrete_residual * g.fc)
                        for z, g in GRADES.items()} if concrete_residual < 0.2 else GRADES
+        # D118 option B: the CONFINED boundary grade gets its own compressive fracture energy
+        # `gfc_boundary` (N/mm); the regularizer turns it into the strut's crushing strain
+        # epsU = epsc0 + 2 Gfc / ((fc + fcu) L), so the branch lengthens with Gfc at fixed fcu.
+        # None = the regularizer's default 250 Gf for every zone (every run before 2026-11-03).
+        gfc_of = {z: (gfc_boundary if (z == "boundary" and gfc_boundary is not None) else None)
+                  for z in GRADES}
         material_for = lambda zone, L: concrete_uniaxial_regularized(     # noqa: E731
-            crush_grade[zone], 0, L, Gf=GF * gf_factor, residual_ratio=concrete_residual)
+            crush_grade[zone], 0, L, Gf=GF * gf_factor, Gfc=gfc_of[zone],
+            residual_ratio=concrete_residual)
         rebar_material = steel_uniaxial
     else:
         material_for = lambda zone, _L: concrete_uniaxial_elastic(GRADES[zone], 0)  # noqa: E731

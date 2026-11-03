@@ -17,6 +17,7 @@ v4 (2026-09-24): `materials` — 'nominal' (unchanged default) or 'measured', th
 own coupon steel and confined boundary concrete (D110, Orakcal & Wallace 2006).
 v5 (2026-10-22): `hoop_edge` — run every hoop leg out to the panel's edge node line (D115), OFF by
 default so no v1-v4 run changes.
+v6 (2026-11-03): `gfc_be` — compressive fracture energy of the confined boundary grade, N/mm (D118 option B); 0 = the regularizer's default, so no v1-v5 run changes.
 """
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ from rclattice.study.registry import (Param, Registry, analysis_param, analysis_
                                       concrete_params, discretisation_params, failure_params,
                                       rebar_params, report_params)
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 REGISTRY: tuple[Param, ...] = (
     analysis_param(),
@@ -85,6 +86,12 @@ REGISTRY: tuple[Param, ...] = (
           "from the face, which on the uniform 30.5 grid snaps to the edge line; without it the "
           "edge column is cover with no steel, and its nodes were pushed out of the compressed "
           "corner (D114). Off by default", "model", flag=True),
+    Param("gfc_be", "gfcbe", 0.0, "compressive fracture energy in N/mm of the CONFINED boundary grade "
+          "(D118 option B). The regularizer lengthens the strut's crushing branch to epsU = epsc0 + "
+          "2 Gfc/((fc+fcu) L) at a fixed 0.2 fc floor. 0 = the default 250 Gf = 18.75 N/mm for every "
+          "zone. 195 reproduces the primary source's confined law (Orakcal & Wallace 2006 Table 3, "
+          "straight line at -1,280 MPa per unit strain to 0.2 f'c) integrated over the test's 229 mm "
+          "LVDT gauge. Needs --materials measured and --comp crushing", "model", type=float),
     Param("top_band_pitch", "tbp", 76.0, "spacing in mm of the dense top-band bars (default = the "
           "76 mm hoop pitch); only meaningful when --top-band > 0", "model", type=float),
 

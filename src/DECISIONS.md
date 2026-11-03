@@ -3905,3 +3905,125 @@ Wallace 2006) is Menegotto-Pinto kinematic only. Steel rupture off and concrete 
 the wall cannot fail, so "no level fell to 80%" is true by construction, not a drift capacity. No bar
 buckling. Fair: peak strength, matched-displacement envelope, loop shape and dissipation RELATIVE to
 D113, damage location.
+
+### D118 — 2026-11-03 — Why C's plateau is flat: the bars DO harden (+49 kN·m), the two corner struts on the 0.2 f'c floor (−32) and P·Δ (+25) absorb it; the test record's x-axis is the FLEXURAL displacement (Orakcal & Wallace Table 1 col. c), so every matched-displacement table since D110 over-reads the test by 12–24% in displacement; option B redefined as a confined compressive fracture energy `--gfc-be`, predicted worth ≤ 3%
+
+**Question (user, 2026-10-27):** what is the failure mechanism at large drift, why no hardening, and
+is there a constitutive / geometric / protocol discrepancy against the reference that hides it.
+Read from option a's (D116) and C's (D117) stored series and snapshots plus the primary source
+(`OrakcalWallace2006_ACI103-S21_RW2.pdf`). No new run.
+
+**1. There is no failure.** The bars harden exactly as the law says: at 2.32% drift the extreme
+tension bars sit at 2.6% strain = 12 ε_y, 1.22 f_y (529 MPa) on the bilinear b = 0.02 branch, which is
+also where the real #3 coupon sits (source Fig. 6, ≈ 525–530 MPa at 2.6%). Where the gain goes, from
+option a's stored base-moment split (cut at y = 15 mm, kN·m; M = V·H + P·Δ verified to 0.3 kN·m at
+every drift — the axial load is a vertical nodal load, so the section carries the second-order moment
+and the actuator does not):
+
+| drift | verticals | diagonals | rebar | section M | V·H | M − V·H | P·Δ (378 kN) |
+|---|---|---|---|---|---|---|---|
+| 0.50% | 210 | 131 | 189 | 530 | 522 | 7.8 | 6.9 |
+| 0.80% | 178 | 148 | 203 | 529 | — | — | — |
+| 1.37% | 182 | 143 | 219 | 544 | 523 | 20.4 | 19.0 |
+| 2.32% | 182 | 142 | 238 | 562 | 530 | 32.4 | 32.1 |
+
+Rebar +49 kN·m from 0.5% to 2.32%; concrete verticals −32 by 0.8% and never recovered; P·Δ +25. Net
+≈ 0, hence 142–147 kN flat. The test envelope gains ≈ 19 kN (≈ 70 kN·m) over the same range.
+
+**2. The toe loss is TWO struts, not a zone.** Strain viewer, change-of-length strains, boundary zone
+(x < 191 or > 1029, y < 1220), 1,995 concrete struts at option a's end: **10 past ε_c0, 7 beyond the
+0.0246 floor**; the 19 base-row verticals on the compressed side have median strain −0.0014 (elastic)
+and the two corner ones −0.059 / −0.056. Averaged over the test's 229 mm LVDT gauge the toe reads
+−0.012 to −0.016, which IS what the source measured at 2% (Fig. 11). So the strain the model puts in the
+toe matches the test at the gauge scale and localizes into one strut column at the strut scale, where
+Concrete02 prices it at the 0.2 f'c floor.
+
+**3. Discrepancies against the source.**
+- *Constitutive, concrete:* their boundary is Saatcioglu–Razvi-type (Table 3: f'c 47.6, ε'c 0.0033,
+  ε_cr 0.0037, r 1.90), a straight line past ε_cr at **−1,280 MPa per unit strain** (D114) to 0.2 f'c
+  at ε ≈ 0.033; ours falls at −1,773 to 0.2 f'c at 0.0246. Over the gauge strain (0.012–0.016) the two
+  read 0.70–0.75 vs 0.62–0.67 f'c — only 11%; at the model's strut strain both sit on the floor. **The
+  slope is therefore inert:** rewriting option a's end snapshot with the −1,280 slope moves the
+  compressed-side vertical force proxy by 0.3% (one strut of 1,995 lies in the window the slope
+  changes). D114's "option B not needed" was judged at 0.58%; this is the plateau, and it is still not
+  the slope.
+- *Constitutive, steel:* source steel is tension-stiffened 395 MPa / b 0.0185 (Table 3) inside a
+  fiber model; ours is the bare coupon 434 / 0.02 (D110), which over-reads the real coupon's yield
+  plateau (to ≈ 1.6% strain) between 0.5 and 1.6% strain and matches it above. Steel is not the deficit.
+- *Protocol, P·Δ:* the source says only that the axial load came from hydraulic jacks on the load-
+  transfer assembly and was held constant; the P_ax inset of Fig. 8 oscillates ±5–10% with the cycles,
+  the signature of rods anchored to the strong floor. If the rods incline with the wall, their
+  horizontal component cancels most of the base P·Δ and the actuator force reads M/H, which our V =
+  (M − P·Δ)/H omits. Bracket on D117's table (P·Δ/H = 378·u/3660):
+
+  | u (mm) | C | C + P·Δ/H | test | C / test | (C + P·Δ/H) / test |
+  |---|---|---|---|---|---|
+  | +34 | 144.2 | 147.7 | 144.6 | 0.997 | 1.022 |
+  | +51 | 144.9 | 150.2 | 154.9 | 0.935 | 0.969 |
+  | +68 | 144.6 | 151.6 | 163.8 | 0.883 | 0.926 |
+  | −68 | −141.2 | −148.2 | −161.3 | 0.875 | 0.919 |
+
+  Worth up to 4.3% at 68 mm. Which side of the bracket is right is in the 1995 Clarkson report / 2004
+  JSE paper (how the rods were anchored), neither in the repo. UNRESOLVED.
+- *Protocol, DISPLACEMENT — the one that changes the numbers.* Table 1 of the source gives, per nominal
+  drift level, (a) the applied top displacement, (b) with pedestal rotation and slip removed, (c) with
+  shear removed too: at 2.5% nominal **86.2 / 79.8 / 70.6 mm** (+), and their Fig. 8 is plotted against
+  the processed FLEXURAL displacement (c) ("the lateral top displacement history applied during testing
+  … [was] processed to remove displacement contributions resulting from shear and pedestal movement").
+  Our record (`data/fig9b.npz`, from Aydin 2019 Fig. 9b) spans **+70.9 / −71.6 mm** — column (c), not
+  (b) 79.8 nor (a) 86.2. Our "measured protocol" levels (0.437…2.322% × 3660 = 16.0…85.0 mm) ARE column
+  (a), the fixed-base model has no pedestal term, and its shear is in its u. **So every matched-
+  displacement table since D110 (D113, D114, D116, D117) reads the model at an applied/total
+  displacement against the test at a flexural one 12–24% smaller** — on a flat model plateau that
+  costs the model nothing but hands the test 3–8 kN it had not yet reached. The like-for-like
+  comparison is per protocol LEVEL, which is also the source's own convention ("98 and 93% of the
+  measured values at 0.75% nominal"); C's and the D113 cyclic's smoothed loop tips against the record
+  read at column (c):
+
+  | level | applied (a) +/− | flexural (c) +/− | test tip +/− | C tip +/− | C / test | D113 / test |
+  |---|---|---|---|---|---|---|
+  | 0.5% | 16.1 / −15.9 | 9.9 / −10.6 | 112.1 / −96.4 | 140.0 / −139.2 | 1.249 / 1.444 | 1.245 / 1.327 |
+  | 0.75% | 24.5 / −24.2 | 16.2 / −17.1 | 126.4 / −134.1 | 145.6 / −144.8 | 1.152 / 1.080 | 1.060 / 0.997 |
+  | 1.0% | 33.1 / −32.8 | 23.4 / −24.5 | 136.6 / −139.0 | 145.0 / −144.0 | 1.061 / 1.036 | 0.980 / 0.958 |
+  | 1.5% | 50.6 / −49.8 | 39.4 / −39.8 | 147.5 / −147.6 | 145.2 / −146.0 | 0.984 / 0.989 | 0.887 / 0.890 |
+  | 2.0% | 67.9 / −66.5 | 54.2 / −54.6 | 154.9 / −153.9 | 144.6 / −145.4 | 0.934 / 0.945 | 0.861 / 0.865 |
+  | 2.5% | 86.2 / −83.8 | 70.6 / −70.5 | 163.8 / −162.2 | 146.6 / −144.6 | 0.895 / 0.891 | 0.814 / 0.767 |
+
+  (test tips interpolated on `board/rw2_ref.json`'s envelope at column (c)/3660; the 0.5% level sits on
+  the record's steep rise, so its ratio is a slope artefact.) Read this way C is **over the test to the
+  1.0% level, on it at 1.5%, 0.93–0.95× at 2.0% and 0.90× at the last level** — the peak-vs-peak
+  0.900× of D117 stands, and the "0.88× at 68 mm" large-drift gap is 5–7% at 2.0% and 10% at the end.
+  Note the model is MORE deformed in flexure than the test at every level (no pedestal, 7–19% of the
+  applied displacement in the test), so this comparison does not flatter it. The digitizer's
+  `U_MAX = 72.0` ("Table 2, the displacement the simulation was run to") was Aydin's column-(c) axis
+  all along.
+
+**4. Option B redefined: a confined compressive fracture energy, `--gfc-be <N/mm>` (RW2 schema v6).**
+Since the toe's strain localizes into single struts, the quantity that decides the strut's stress is
+not the gauge-scale slope but the energy the crack-band regularizer spends per strut: `epsU = epsc0 +
+2 Gfc / ((fc + fcu) L)` with `Gfc = 250 Gf = 18.75 N/mm` (D20 convention, unconfined). The source's
+confined line integrated over its own 229 mm gauge to 0.2 f'c is **195 N/mm**, 10× that; a confined
+boundary spending more energy to crush is what confinement is. The flag gives the measured boundary
+grade (D110) its own Gfc through the existing regularizer — fcu stays at the 0.2 f'c floor, nothing
+changes at the peak (ε_c0, E, f'c untouched), web unchanged, refused without `--materials measured`
+or with `comp ≠ crushing` (the D112 lesson). Verified: boundary Concrete02 epsU 0.0246 → **0.2269**
+(orthogonal, L 30.5) and 0.0245 → 0.1614 (diagonal, L 43.1), web 0.0267 / 0.0221 unchanged; run name
+`…_hoopedge_gfcbe195_…`. **Prediction, from the same end snapshot rewritten under the new law:** the
+two corner struts go from 0.20 to 0.80 f'c and the third from 0.32 to 0.93, the compressed-side
+boundary vertical force proxy rises **3.3%** (diagonals 0.0%), so the base moment gains of the order
+of the 32 kN·m the toe lost and the plateau should lift by **≤ 3%, not the 10%** the last level needs.
+Worth one 9 h pushover on option a's exact model because it is the only lever left on the toe and the
+cost is low; it is NOT expected to close the gap. If it moves more than 3%, the end-snapshot proxy
+under-reads redistribution and the hypothesis of §1 needs re-reading.
+
+**5. What stands.** Peak 0.900× (C) is unchanged by any of this. The large-drift deficit is 10% at the
+final level (after the column-(c) correction), inside which P·Δ accounting is worth ≤ 4.3% and option B
+≤ 3%, both brackets rather than fits. Still absent by construction: bar buckling (the test's second
+2% cycle degraded to ≈ 140 kN for that reason), any failure switch, cover-vs-core distinction in the
+boundary grade (the source treats cover as unconfined; ours confines it — with the toe fix of D115
+the cover column is tied by the hoop legs, so the grade carries only the energy of §4).
+
+**Process note.** The column-(c) finding came from a 2-line check — the record's extent against Table 1
+— that was available since the PDF entered the repo (D110). Matched-displacement tables are only
+like-for-like when both axes are the same displacement; the per-level table is the one to carry
+forward on RW2, and the digitized `backbone_x` should be labelled "flexural displacement (col. c)".
