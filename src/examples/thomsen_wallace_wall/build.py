@@ -88,11 +88,11 @@ def grid_for(grid: str = GRID, mesh_size: float = MESH, *, length: float = LW,
 
 
 def _bars(grid, mesh_size, length, height, full_height, reinforced, steel_b,
-          top_band=0.0, top_band_pitch=TOP_BAND_PITCH):
+          top_band=0.0, top_band_pitch=TOP_BAND_PITCH, hoop_to_edge=False):
     if not reinforced:
         return ()
     bars = rebars(grid, mesh_size, length=length, height=height, full_height=full_height,
-                  top_band=top_band, top_band_pitch=top_band_pitch)
+                  top_band=top_band, top_band_pitch=top_band_pitch, hoop_to_edge=hoop_to_edge)
     if steel_b is None:
         return bars
     return tuple(dataclasses.replace(
@@ -124,6 +124,7 @@ def wall_lattice(
     steel_b: float | None = None,
     top_band: float = 0.0,
     top_band_pitch: float = TOP_BAND_PITCH,
+    hoop_to_edge: bool = False,
 ):
     """The calibrated RC lattice on either grid. `nonlinear=False` gives the elastic twin.
 
@@ -171,7 +172,8 @@ def wall_lattice(
         wall_problem(length=length, height=height), mesh_size,
         material_for=material_for, zone_of=zone_of,
         rebars=_bars(grid, mesh_size, length, height, full_height_rebar, reinforced, steel_b,
-                     top_band=top_band, top_band_pitch=top_band_pitch),
+                     top_band=top_band, top_band_pitch=top_band_pitch,
+                     hoop_to_edge=hoop_to_edge),
         strut_area=area, horizon=horizon, strut_element=strut_element,
         rebar_material=rebar_material, **extra)
     return model, edges

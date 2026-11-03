@@ -286,7 +286,7 @@ def bar_layout(grid: str = GRID, mesh_size: float = MESH) -> dict:
 
 def rebars(grid: str = GRID, mesh_size: float = MESH, *, length: float = LW, height: float = HW,
            full_height: bool = True, top_band: float = 0.0,
-           top_band_pitch: float = TOP_BAND_PITCH) -> tuple[Rebar, ...]:
+           top_band_pitch: float = TOP_BAND_PITCH, hoop_to_edge: bool = False) -> tuple[Rebar, ...]:
     """Every bar as an in-plane line on the chosen grid.
 
     Vertical bars are tagged "longitudinal"; hoops and horizontal web bars "stirrup" (the
@@ -299,6 +299,12 @@ def rebars(grid: str = GRID, mesh_size: float = MESH, *, length: float = LW, hei
     a full-width bar there would double the boundary steel. Deduped against the nominal @191 web
     rows so no two rebars share a node pair. Net effect: the top zone reads ~@76 across the full
     width (hoops over the boundaries, these over the web), as the drawing shows (D108).
+
+    `hoop_to_edge` (D115, off by default) runs every hoop leg out to the panel's EDGE node line instead
+    of stopping at the outer bar line. The hoop wraps OUTSIDE the outer bar: its leg is at
+    19 - 9.53/2 - 4.76/2 = 11.9 mm from the face, which on the uniform 30.5 grid snaps to the edge
+    line (11.9 from it), not to the bar line (18.6 from it). Without it the edge column is cover
+    concrete with no steel at all, and D114 found its nodes pushed out of the compressed corner.
     """
     lay = bar_layout(grid, mesh_size)
     xs, ys = grid_lines(grid, mesh_size, length=length, height=height)
@@ -311,10 +317,11 @@ def rebars(grid: str = GRID, mesh_size: float = MESH, *, length: float = LW, hei
                           role="longitudinal"))
     xl, xr = lay["x_vertical"][0], lay["x_vertical"][-1]
     xl_in, xr_in = lay["x_vertical"][N_BE_POS - 1], lay["x_vertical"][-N_BE_POS]
+    hl, hr = (xs[0], xs[-1]) if hoop_to_edge else (xl, xr)   # D115: hoop legs to the edge line
     for y in lay["y_hoops"]:                     # hoop legs across each boundary element
-        bars.append(Rebar(path=[(xl, y), (xl_in, y)], area=A_HOOP_LINE,
+        bars.append(Rebar(path=[(hl, y), (xl_in, y)], area=A_HOOP_LINE,
                           steel=steel_for(boundary=True), role="stirrup"))
-        bars.append(Rebar(path=[(xr_in, y), (xr, y)], area=A_HOOP_LINE,
+        bars.append(Rebar(path=[(xr_in, y), (hr, y)], area=A_HOOP_LINE,
                           steel=steel_for(boundary=True), role="stirrup"))
     for y in lay["y_web"]:                       # horizontal web bars, outer bar to outer bar
         bars.append(Rebar(path=[(xl, y), (xr, y)], area=A_WEB_LINE,

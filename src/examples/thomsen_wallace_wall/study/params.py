@@ -15,6 +15,8 @@ purely kinematic and no v1/v2 run changes. Acts at strain REVERSALS — cyclic r
 of an explicit pushover too (D109).
 v4 (2026-09-24): `materials` — 'nominal' (unchanged default) or 'measured', the primary source's
 own coupon steel and confined boundary concrete (D110, Orakcal & Wallace 2006).
+v5 (2026-10-22): `hoop_edge` — run every hoop leg out to the panel's edge node line (D115), OFF by
+default so no v1-v4 run changes.
 """
 from __future__ import annotations
 
@@ -22,7 +24,7 @@ from rclattice.study.registry import (Param, Registry, analysis_param, analysis_
                                       concrete_params, discretisation_params, failure_params,
                                       rebar_params, report_params)
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 REGISTRY: tuple[Param, ...] = (
     analysis_param(),
@@ -78,6 +80,11 @@ REGISTRY: tuple[Param, ...] = (
     Param("top_band", "tb", 0.0, "dense top load-introduction band: height in mm of denser "
           "full-width horizontal web bars at the top (Fig. 9a, D108); 0 = off, the default. "
           "The drawing suggests ~1000 mm — INFERRED, not dimensioned", "model", type=float),
+    Param("hoop_edge", "hoopedge", False, "run every hoop leg out to the panel's EDGE node line "
+          "instead of stopping at the outer bar (D115). The hoop wraps outside the bar, 11.9 mm "
+          "from the face, which on the uniform 30.5 grid snaps to the edge line; without it the "
+          "edge column is cover with no steel, and its nodes were pushed out of the compressed "
+          "corner (D114). Off by default", "model", flag=True),
     Param("top_band_pitch", "tbp", 76.0, "spacing in mm of the dense top-band bars (default = the "
           "76 mm hoop pitch); only meaningful when --top-band > 0", "model", type=float),
 

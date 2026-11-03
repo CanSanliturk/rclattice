@@ -16,7 +16,7 @@ NOW = datetime.datetime.now()
 T0 = datetime.datetime(2026, 9, 20, 17, 44, 35)
 TEST = 163.284
 STATE = {
-    "stamp_note": 'RELAUNCHED DETACHED (D111). The measured-materials crushing cyclic (D110) launched 14:31 was KILLED at ~23:44 on 09-24 when the Claude desktop app restarted - it was a child of the session, the exact failure the CRITICAL RULE warns of. It had reached step 2.35 M of 34.1 M (6.9%) in 9 h; there are no checkpoints, so it restarts from zero. Relaunched 23:59 detached (own session/pgid, ppid = launchd), verified surviving detachment, ETA ~167 h (~7 days). Same command, no parameter changed. The materials are still the primary source: Orakcal & Wallace 2006 coupon steel f_y 434 (#3) / 448 (#2) with b = 0.02, a CONFINED boundary grade f\'c 47.6 vs the web\'s 42.8, and the test\'s OWN 8-level protocol. The two hardening pushovers still stand at equal 0.857x peaks.',
+    "stamp_note": 'C FINISHED 27 Oct 18:30 (122.4 h, converged, all 8 levels to +-2.32%): 146.9 kN smoothed = 0.900x the test, 1.08-1.11x the September cyclic at matched displacement; iso 0.02 alone adds 2-3.5% from 0.9% drift on, the rest is the toe fix (D117). Nothing is running.',
     "runs": [
         {"key": "uniform", "name": "uniform 30.5 mm grid", "sub": "bars snapped to the grid · grid-mode control",
          "elements": "4,961 nodes · 22,002 elements", "n": 2726277, "color": "var(--uni)",
@@ -86,6 +86,86 @@ CYC["done"] = (CYC["dir"] / "data.json").exists()
 import subprocess as _sp
 CYC["alive"] = ((NOW.timestamp() - (CYC["dir"] / "console.log").stat().st_mtime) < 1800
                 and _sp.run(["pgrep", "-f", "run.py --analysis cyclic"], capture_output=True).returncode == 0)
+
+# next · A (2026-10-21): the pushover twin of the cyclic — same model, iso 0 (what the cyclic actually had, D112)
+TWIN = {"key": "twin", "name": "pushover twin of the cyclic · measured inputs",
+        "sub": "identical model to the cyclic (coupon f<sub>y</sub> 434/448, kinematic b 0.02, confined boundary f'c 47.6, top band 1000, uniform 30.5), driven monotonically to 85.0 mm = 2.32%, the cyclic's largest level · --steel-iso left OFF so it matches what the cyclic actually ran (D112)",
+        "elements": "4,961 nodes · 22,310 elements", "color": "var(--ink)", "glob": "2026-10-21_141746_pushover*"}
+TWIN["dir"], TWIN["samples"], TWIN["n"] = console(TWIN["glob"])
+TWIN["t0"] = datetime.datetime.strptime(TWIN["dir"].name[:17], "%Y-%m-%d_%H%M%S")
+TWIN["done"] = (TWIN["dir"] / "data.json").exists()
+TWIN["alive"] = _sp.run(["pgrep", "-f", "run.py --analysis pushover --drift 0.023224"], capture_output=True).returncode == 0
+
+CYC2 = {"key": "cyc2", "name": "C · cyclic with the toe fix + isotropic hardening",
+        "sub": "the September cyclic's model with two changes: hoops tied to the edge (D115) and isotropic hardening a1 = a3 = 0.02 that now reaches the bars (D112 fix) · kinematic b 0.02, coupon f<sub>y</sub> 434/448, confined boundary 47.6 · the test's own 8 levels to ±2.32%, 1 cycle each",
+        "elements": "4,961 nodes · 22,406 elements", "color": "var(--c2)", "glob": "2026-10-22_170352_cyclic*"}
+CYC2["dir"], CYC2["samples"], CYC2["n"] = console(CYC2["glob"])
+CYC2["t0"] = datetime.datetime.strptime(CYC2["dir"].name[:17], "%Y-%m-%d_%H%M%S")
+CYC2["done"] = (CYC2["dir"] / "report.md").exists()
+CYC2["alive"] = _sp.run(["pgrep", "-f", "--", "--steel-iso 0.02 --hoop-edge"], capture_output=True).returncode == 0
+
+HOOP = {"key": "hoop", "name": "option a · hoops tied to the edge (D115)",
+        "sub": "A's exact model plus one change: every hoop leg runs out to the edge node line (+96 steel struts), so the corner cover is tied in at the 76 mm hoop pitch · pushed to 85.0 mm = 2.32%",
+        "elements": "4,961 nodes · 22,406 elements", "color": "var(--hoop)", "glob": "2026-10-22_002417_pushover*",
+        "why": "What it answers: whether the 0.58% release in A is the corner cover being pushed out (D114). If tying the cover in removes or moves the drop, the drop was a lattice mechanism, not concrete behaviour."}
+HOOP["dir"], HOOP["samples"], HOOP["n"] = console(HOOP["glob"])
+HOOP["t0"] = datetime.datetime.strptime(HOOP["dir"].name[:17], "%Y-%m-%d_%H%M%S")
+HOOP["done"] = (HOOP["dir"] / "report.md").exists()
+HOOP["alive"] = _sp.run(["pgrep", "-f", "--", "--top-band 1000 --hoop-edge"], capture_output=True).returncode == 0
+TWIN["why"] = ("What it answers: the cyclic has no same-input pushover, so cycling's own effect is unknown (D99), "
+               "and so is what the measured materials did against the nominal pushovers.")
+
+# the finished cyclic (D113): scored numbers copied from the run's own report.md, figures embedded from
+# its figures/ — data.json is 2.45 GB, so nothing here re-reads the series
+import base64 as _b64
+CYC_FIN = {
+    "peak": 139.9, "peak_drift": 0.4367, "raw": 142.7, "ring": 1.020, "resid_kN": 1.3, "resid_pct": 0.9,
+    "steady_kN": 77.2, "steady_pct": 55.2, "hours": 123.7, "steps": 34128580, "end": "−0.000%",
+    "cmp": [(17.0, 130.3, 126.4, 150.6), (34.0, 132.1, 144.6, 165.9), (51.0, 132.6, 154.9, 169.5),
+            (68.0, 135.0, 163.8, 167.3)],
+    "damage": ((5008, 22.4, 39, 0.2), (5836, 26.2, 221, 1.0)),
+}
+_fig = lambda f: "data:image/png;base64," + _b64.b64encode((CYC["dir"] / "figures" / f).read_bytes()).decode()
+CYC_FIN["fig_comparison"], CYC_FIN["fig_damage"] = _fig("comparison.png"), _fig("damage.png")
+
+def cyc_finished_block(r, f):
+    rows = "".join(f"<tr><td>{u:.0f} mm · {u/36.6:.2f}%</td><td>{m:.1f}</td><td>{t:.1f}</td><td>{a:.1f}</td>"
+                   f"<td class='hi'>{m/t:.3f}</td></tr>" for u, m, t, a in f["cmp"])
+    tp = tips(r["samples"])
+    trows = "".join(
+        f"<tr><td>{'+' if s[1] > 0 else '−'}{abs(s[1]):.3f}%</td><td>{s[1]*H_MM/100:+.1f}</td><td>{s[2]:+.1f}</td>"
+        + (f"<td>{env_at(s[1]):.1f}</td><td>{abs(s[2])/env_at(s[1]):.3f}</td>" if env_at(s[1]) else "<td class='dim'>—</td><td class='dim'>—</td>")
+        + "</tr>" for s in tp)
+    (cp, cpp, crp, crpp), (ce, cep, cre, crep) = f["damage"]
+    return f'''
+    <article class="run" style="--c:{r['color']}">
+      <header class="run-h">
+        <div><div class="run-name">{r['name']}</div><div class="run-sub">{r['sub']} · {r['elements']}</div></div>
+        <span class="chip ok"><i></i>finished · {f['hours']:.1f} h</span>
+      </header>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+      <dl class="kv">
+        <div><dt>peak, 5 ms smoothed</dt><dd>{f['peak']:.1f} kN · <b>{f['peak']/TEST:.3f} × test</b></dd></div>
+        <div><dt>at drift</dt><dd>+{f['peak_drift']:.3f}% · a sharp peak</dd></div>
+        <div><dt>raw maximum</dt><dd>{f['raw']:.1f} kN · {f['ring']:.3f} × — ringing, not resistance</dd></div>
+        <div><dt>residual, ascending p95</dt><dd>{f['resid_kN']:.1f} kN = {f['resid_pct']:.1f}% of peak — the peak is real</dd></div>
+        <div><dt>traced</dt><dd>all 8 levels to ±2.322%, back to {f['end']} · converged</dd></div>
+        <div><dt>steps · wall clock</dt><dd>{f['steps']:,} · {f['hours']:.1f} h ≈ {f['hours']/24:.2f} d</dd></div>
+        <div><dt>drift capacity</dt><dd>not measured — no failure switch was on</dd></div>
+        <div><dt>damage, peak → end</dt><dd>cracked {cpp:.1f}% → {cep:.1f}% · crushed {crp} → {cre}</dd></div>
+      </dl>
+      <h3>at matched displacement</h3>
+      <div class="scroll"><table><thead><tr><th>displacement</th><th>model kN</th><th>test env.</th><th>Aydin</th><th>model / test</th></tr></thead><tbody>{rows}</tbody></table></div>
+      <p><b>Stiff, then weak.</b> 1.03 × the test at 17 mm, 0.82 × at 68 mm. The model goes flat at about 130–136 kN once the bars yield. The test keeps climbing to 163 kN on strain hardening and a confined boundary that holds. These ratios come from the harness's raw-window reading (D110, not yet fixed), so they can carry up to ~2% of ringing; the peak above is smoothed and does not.</p>
+      <p><b>Read these two limits with every number above.</b> (1) The bars carry <b>kinematic hardening only, b = 0.02</b>, the source's bare-bar value. The <code>--steel-iso 0.02</code> flag on the command line did nothing under <code>--materials measured</code> (D112, fixed since, after this run was built). (2) Steel rupture is off and the concrete residual is 0.2, so the wall <b>cannot fail</b>. "No level fell to 80%" is true by construction and is not a drift capacity.</p>
+      <p><b>Fair:</b> peak strength, loop shape and dissipation (Concrete02 has real unload/reload rules, unlike the killed <code>comp = linear</code> attempt, D109), flexural damage location, the load-path split. <b>Not fair:</b> drift capacity, the measured initial stiffness (Table 4 sits above the uncracked section), bar buckling.</p>
+      <img src="{f['fig_comparison']}" alt="the finished cyclic loops over the digitized Fig. 9(b) record, its envelope and Aydin's curve" style="border-radius:6px;border:1px solid var(--line)">
+      <h3>sampled loop tips vs the test envelope at the same displacement</h3>
+      <div class="scroll"><table><thead><tr><th>drift</th><th>mm</th><th>model kN</th><th>test env. kN</th><th>model / test</th></tr></thead><tbody>{trows}</tbody></table></div>
+      <p>Tips are raw 50k-step console samples, so a tip can sit up to ~0.045% drift short of the true reversal.</p>
+      <img src="{f['fig_damage']}" alt="damage at peak shear and at the end of the protocol: cracked and crushed struts" style="border-radius:6px;border:1px solid var(--line)">
+      <p>Damage stays in the flexural zone over the lower half. Crushing is limited to the two boundary toes and grows from {crp} to {cre} struts ({crpp:.1f}% → {crep:.1f}%) over the last levels.</p>
+    </article>'''
 
 # the two finished hardening pushovers: full series from their own logs, smoothed peaks from report.md
 for _r, _pat in ((HARD, "2026-09-23_080145_pushover*"), (LIN, "2026-09-22_164402_pushover*")):
@@ -224,6 +304,186 @@ def cyc_block(r):
       {tip_tbl}
     </article>'''
 
+def run_state(r):
+    return "finished" if r["done"] else "running" if r["alive"] else "stopped"
+
+def run_chip(r):
+    return {"finished": '<span class="chip ok"><i></i>done</span>', "running": '<span class="chip live"><i></i>running</span>',
+            "stopped": '<span class="chip todo">stopped?</span>'}[run_state(r)]
+
+TWIN_STATE, TWIN_CHIP = run_state(TWIN), run_chip(TWIN)
+HOOP_STATE, HOOP_CHIP = run_state(HOOP), run_chip(HOOP)
+
+def twin_block(r):
+    if not r["samples"]:
+        return (f'<article class="run" style="--c:{r["color"]}"><header class="run-h"><div><div class="run-name">{r["name"]}</div>'
+                f'<div class="run-sub">{r["sub"]} · {r["elements"]}</div></div>{run_chip(r)}</header>'
+                f'<p>Launched {r["t0"]:%d %b %H:%M}, detached (own session, ppid = launchd). Built; no 50k-step sample yet.</p></article>')
+    i, d, v, t = r["samples"][-1]
+    w = r["samples"][-7:]
+    rate = (w[-1][0] - w[0][0]) / max(1, w[-1][3] - w[0][3]) if len(w) > 1 else i / max(1, t)
+    pct = i / r["n"] * 100
+    eta = r["t0"] + datetime.timedelta(seconds=t + (r["n"] - i) / rate)
+    pk = max(r["samples"], key=lambda s: s[2])
+    rows = "".join(f"<tr><td>{s[1]:.3f}%</td><td>{s[1]*H_MM/100:.1f}</td><td>{s[2]:.1f}</td><td>{s[2]/TEST:.3f}</td>"
+                   + (f"<td>{env_at(s[1]):.1f}</td><td>{s[2]/env_at(s[1]):.3f}</td>" if env_at(s[1]) else "<td class='dim'>—</td><td class='dim'>—</td>")
+                   + f"<td class='dim'>{s[0]//1000:,}k</td></tr>" for s in r["samples"])
+    return f'''
+    <article class="run" style="--c:{r['color']}">
+      <header class="run-h">
+        <div><div class="run-name">{r['name']}</div><div class="run-sub">{r['sub']} · {r['elements']}</div></div>
+        {run_chip(r)}
+      </header>
+      <div class="bar"><div class="fill" style="width:{pct:.2f}%"></div></div>
+      <dl class="kv">
+        <div><dt>progress</dt><dd>{pct:.1f}% · step {i:,} of {r['n']:,}</dd></div>
+        <div><dt>rate, last 6 samples</dt><dd>{rate:.1f} steps/s</dd></div>
+        <div><dt>eta at that rate</dt><dd>{eta:%a %d %b %H:%M}</dd></div>
+        <div><dt>elapsed</dt><dd>{t/3600:.1f} h · launched {r['t0']:%d %b %H:%M}, detached</dd></div>
+        <div><dt>peak sample so far</dt><dd>{pk[2]:.1f} kN · {pk[2]/TEST:.3f} × test · at {pk[1]:.3f}%</dd></div>
+        <div><dt>last sample</dt><dd>{d:.3f}% = {d*H_MM/100:.1f} mm of 85.0 · {v:.1f} kN</dd></div>
+      </dl>
+      <p>{r['why']} Samples are raw, every 50,000 steps; the 5 ms smoothed peak comes at the end.</p>
+      <div class="scroll"><table><thead><tr><th>drift</th><th>mm</th><th>kN</th><th>/ test</th><th>test env.</th><th>/ env.</th><th>step</th></tr></thead><tbody>{rows}</tbody></table></div>
+    </article>'''
+
+TWIN_FIN = {
+    "peak": 143.5, "peak_drift": 0.5774, "plateau": (0.5259, 0.5882), "raw": 158.8, "ring": 1.106,
+    "resid_kN": 1.3, "resid_pct": 0.9, "hours": 9.15, "steps": 2534414, "end_shear": 136.4,
+    # smoothed (5 ms) at matched displacement, push vs the cyclic's smoothed positive envelope (D110 done ad hoc)
+    "cmp": [(17.0, 141.7, 129.2, 126.4), (34.0, 133.9, 131.7, 144.6), (51.0, 133.3, 131.0, 154.9),
+            (68.0, 134.8, 131.9, 163.8)],
+    "loadpath": [(0.3, 44, 27, 28), (0.577, 39, 24, 36), (0.65, 32, 31, 36), (1.0, 32, 30, 39), (2.32, 31, 29, 40)],
+}
+if TWIN["done"]:
+    _tf = lambda f: "data:image/png;base64," + _b64.b64encode((TWIN["dir"] / "figures" / f).read_bytes()).decode()
+    TWIN_FIN["fig_comparison"] = _tf("comparison.png")
+
+def twin_finished_block(r, f):
+    rows = "".join(f"<tr><td>{u:.0f} mm · {u/36.6:.2f}%</td><td>{m:.1f}</td><td>{c:.1f}</td><td>{t:.1f}</td>"
+                   f"<td class='hi'>{m/t:.3f}</td><td>{c/m:.3f}</td></tr>" for u, m, c, t in f["cmp"])
+    lp = "".join(f"<tr><td>{a:g}%</td><td>{v}%</td><td>{dg}%</td><td>{rb}%</td></tr>" for a, v, dg, rb in f["loadpath"])
+    return f'''
+    <article class="run" style="--c:{r['color']}">
+      <header class="run-h">
+        <div><div class="run-name">{r['name']}</div><div class="run-sub">{r['sub']} · {r['elements']}</div></div>
+        <span class="chip ok"><i></i>finished · {f['hours']:.1f} h</span>
+      </header>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+      <dl class="kv">
+        <div><dt>peak, 5 ms smoothed</dt><dd>{f['peak']:.1f} kN · <b>{f['peak']/TEST:.3f} × test</b></dd></div>
+        <div><dt>at drift</dt><dd>{f['peak_drift']:.2f}% · flat top {f['plateau'][0]:.2f}–{f['plateau'][1]:.2f}%</dd></div>
+        <div><dt>raw maximum</dt><dd>{f['raw']:.1f} kN · {f['ring']:.3f} × — ringing at the release</dd></div>
+        <div><dt>residual, ascending p95</dt><dd>{f['resid_kN']:.1f} kN = {f['resid_pct']:.1f}% of peak</dd></div>
+        <div><dt>traced</dt><dd>to 2.322% = 85.0 mm, converged · ends at {f['end_shear']:.1f} kN</dd></div>
+        <div><dt>vs the cyclic peak</dt><dd>{f['peak']/139.9:.3f} × (139.9 kN at 0.44%)</dd></div>
+      </dl>
+      <h3>smoothed, at matched displacement: push vs the cyclic's envelope</h3>
+      <div class="scroll"><table><thead><tr><th>displacement</th><th>push kN</th><th>cyclic env.</th><th>test env.</th><th>push / test</th><th>cyclic / push</th></tr></thead><tbody>{rows}</tbody></table></div>
+      <p><b>What cycling cost:</b> about 2% from 34 mm on. At 17 mm it cost 9%, because the cyclic released earlier, during its 0.44% and −0.35% cycles, while the push held on to 0.58%. These are 5 ms smoothed values for both runs, so the D110 ringing problem does not apply to this table.</p>
+      <h3>share of the base moment across the cut</h3>
+      <div class="scroll"><table><thead><tr><th>drift</th><th>vertical struts</th><th>diagonals</th><th>rebar</th></tr></thead><tbody>{lp}</tbody></table></div>
+      <p><b>The step-down is one sudden event.</b> At 21.5 mm (0.58%) the shear drops in a single instant (the vertical streak in the figure) and settles at about 133 kN. The vertical struts' share of the base moment falls from 39% to 32%, and the diagonals take it up; the bars stay at 36%. At the peak snapshot, the edge nodes of the compressed corner (x = 1220 mm, 30–92 mm above the base) had already moved 22–29 mm outward, more than the 21.6 mm at the top of the wall. That looks like the corner cover being pushed out as a truss mechanism, not concrete softening. Two snapshots cannot time it exactly.</p>
+      {f'<img src="{f["fig_comparison"]}" alt="the twin pushover against the digitized record, its envelope and Aydin" style="border-radius:6px;border:1px solid var(--line)">' if f.get("fig_comparison") else ""}
+    </article>'''
+
+HOOP_FIN = {"peak": 144.8, "plateau": (0.6038, 2.3224), "raw": 161.3, "ring": 1.114, "resid": 1.0, "hours": 9.76,
+            # smoothed (5 ms) at matched displacement: option a, A, test envelope
+            "cmp": [(17.0, 142.0, 141.7, 126.4), (34.0, 142.6, 133.9, 144.6), (51.0, 143.1, 133.3, 154.9), (68.0, 142.3, 134.8, 163.8)],
+            "loadpath": [(0.3, 45, 27, 28), (0.577, 39, 25, 36), (0.65, 38, 26, 36), (1.0, 33, 27, 40), (2.32, 32, 25, 42)]}
+if HOOP["done"]:
+    HOOP_FIN["fig_comparison"] = "data:image/png;base64," + _b64.b64encode((HOOP["dir"] / "figures" / "comparison.png").read_bytes()).decode()
+
+def hoop_finished_block(r, f):
+    rows = "".join(f"<tr><td>{u:.0f} mm · {u/36.6:.2f}%</td><td>{h:.1f}</td><td>{a:.1f}</td><td>{t:.1f}</td>"
+                   f"<td class='hi'>{h/t:.3f}</td><td>{a/t:.3f}</td><td>{h/a:.3f}</td></tr>" for u, h, a, t in f["cmp"])
+    lp = "".join(f"<tr><td>{x:g}%</td><td>{v}%</td><td>{dg}%</td><td>{rb}%</td></tr>" for x, v, dg, rb in f["loadpath"])
+    return f'''
+    <article class="run" style="--c:{r['color']}">
+      <header class="run-h">
+        <div><div class="run-name">{r['name']}</div><div class="run-sub">{r['sub']} · {r['elements']}</div></div>
+        <span class="chip ok"><i></i>finished · {f['hours']:.1f} h</span>
+      </header>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+      <dl class="kv">
+        <div><dt>plateau, 5 ms smoothed</dt><dd>142–145 kN · <b>{f['peak']/TEST:.3f} × test</b> at its top</dd></div>
+        <div><dt>flat from</dt><dd>{f['plateau'][0]:.2f}% to {f['plateau'][1]:.2f}% — no release</dd></div>
+        <div><dt>raw maximum</dt><dd>{f['raw']:.1f} kN · {f['ring']:.3f} × — ringing</dd></div>
+        <div><dt>residual, ascending p95</dt><dd>{f['resid']:.1f}% of peak</dd></div>
+      </dl>
+      <h3>smoothed, at matched displacement</h3>
+      <div class="scroll"><table><thead><tr><th>displacement</th><th>option a kN</th><th>A kN</th><th>test env.</th><th>a / test</th><th>A / test</th><th>a / A</th></tr></thead><tbody>{rows}</tbody></table></div>
+      <p><b>The 0.58% release is gone.</b> Tying the corner cover in with the hoops (96 small steel struts) holds the curve at 142–145 kN all the way to 2.32%, where A dropped to 133–135 kN. That is +6–7% at 34–68 mm, and it confirms D114: A's step-down was the cover being pushed out of the corner, a lattice mechanism, not concrete behaviour. One cover node between two hoops (y = 61 mm) still bulges out, but it no longer takes the load path with it.</p>
+      <h3>share of the base moment across the cut</h3>
+      <div class="scroll"><table><thead><tr><th>drift</th><th>vertical struts</th><th>diagonals</th><th>rebar</th></tr></thead><tbody>{lp}</tbody></table></div>
+      <p>The concrete verticals keep 38% of the base moment through 0.65% drift, where A's fell to 32%; the bars then take more as they yield (36% → 42%). The gap that remains to the test is at large drift: the test climbs to 163 kN at 1.5–2%, the model stays flat. That is the steel-hardening question C was planned for.</p>
+      {f'<img src="{f["fig_comparison"]}" alt="option a against the digitized record, its envelope and Aydin" style="border-radius:6px;border:1px solid var(--line)">' if f.get("fig_comparison") else ""}
+    </article>'''
+
+# C (D117): scored on the 5 ms smoothed series (scratch extract of data.json via mmap; data.json is 2.45 GB)
+CYC2_FIN = {"peak": 146.9, "peak_drift": 2.322, "plateau": (0.665, 2.321), "raw": 157.6, "raw_drift": 1.794,
+            "ring": 1.073, "resid_kN": 1.3, "resid_pct": 0.9, "steady_kN": 27.6, "steady_pct": 18.8,
+            "hours": 440653 / 3600, "steps": 34131359,
+            # u mm, C, Sep cyclic, option a push, test envelope — outermost loop through u, smoothed
+            "cmp": [(17, 140.8, 130.0, 142.0, 126.4), (34, 144.2, 132.1, 142.6, 144.6), (51, 144.9, 131.2, 143.1, 154.9),
+                    (68, 144.6, 132.0, 142.3, 163.8), (-17, -139.6, -129.8, -142.0, -133.9), (-34, -143.2, -130.7, -142.6, -145.4),
+                    (-51, -145.5, -131.0, -143.1, -153.9), (-68, -141.2, -130.9, -142.3, -161.3)],
+            # level drift %, C +tip, C -tip, Sep +tip, Sep -tip, iso share + , iso share -  ((C/opt-a)/(Sep/A), smoothed tips)
+            "iso": [(0.437, 140.0, -139.2, 139.6, -127.9, 1.000, None), (0.665, 145.6, -144.8, 134.0, -133.6, 1.002, 1.000),
+                    (0.900, 145.0, -144.0, 133.8, -133.2, 1.022, 1.019), (1.372, 145.2, -146.0, 130.8, -131.4, 1.032, 1.033),
+                    (1.836, 144.6, -145.4, 133.4, -133.2, 1.025, 1.032), (2.322, 146.6, -144.6, 133.4, -124.4, 1.035, None)],
+            "energy": [(0.083, 135, 135), (0.202, 474, 472), (0.437, 1262, 1231), (0.665, 2248, 2124), (0.900, 3756, 3396),
+                       (1.372, 8680, 7573), (1.836, 13962, 11045), (2.322, 19235, 15021)],
+            # end-of-protocol snapshot, strain viewer method (change of length; rotation > 20 deg its own class)
+            "damage_end": {"C": (4834, 16, 30, 251), "Sep": (4848, 22, 260, 257)}}
+if CYC2["done"]:
+    CYC2_FIN["fig_comparison"] = "data:image/png;base64," + _b64.b64encode((CYC2["dir"] / "figures" / "comparison.png").read_bytes()).decode()
+
+def c2_finished_block(r, f):
+    rows = "".join(f"<tr><td>{u:+.0f} mm · {u/36.6:+.2f}%</td><td>{c:+.1f}</td><td>{s:+.1f}</td><td>{h:+.1f}</td><td>{t:+.1f}</td>"
+                   f"<td class='hi'>{c/t:.3f}</td><td>{s/t:.3f}</td><td>{c/s:.3f}</td><td>{c/h:.3f}</td></tr>" for u, c, s, h, t in f["cmp"])
+    iso = "".join(f"<tr><td>±{L:.3f}%</td><td>{cp:+.1f} / {cn:+.1f}</td><td>{sp:+.1f} / {sn:+.1f}</td>"
+                  f"<td class='hi'>{ip:.3f}</td><td>{(f'{im:.3f}' if im else '<span class=dim>—</span>')}</td></tr>"
+                  for L, cp, cn, sp, sn, ip, im in f["iso"])
+    en = "".join(f"<tr><td>±{L:.3f}%</td><td>{c:,}</td><td>{s:,}</td><td>{c/s:.3f}</td></tr>" for L, c, s in f["energy"])
+    tc, ts = sum(e[1] for e in f["energy"]), sum(e[2] for e in f["energy"])
+    (cc, ccr, cro, cy), (sc, scr, sro, sy) = f["damage_end"]["C"], f["damage_end"]["Sep"]
+    return f'''
+    <article class="run" style="--c:{r['color']}">
+      <header class="run-h">
+        <div><div class="run-name">{r['name']}</div><div class="run-sub">{r['sub']} · {r['elements']}</div></div>
+        <span class="chip ok"><i></i>finished · {f['hours']:.1f} h</span>
+      </header>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+      <dl class="kv">
+        <div><dt>peak, 5 ms smoothed</dt><dd>{f['peak']:.1f} kN · <b>{f['peak']/TEST:.3f} × test</b></dd></div>
+        <div><dt>flat top</dt><dd>within 0.5% from {f['plateau'][0]:.2f}% to {f['plateau'][1]:.2f}% — "drift at peak" is an argmax</dd></div>
+        <div><dt>raw maximum</dt><dd>{f['raw']:.1f} kN at {f['raw_drift']:.2f}% · {f['ring']:.3f} × — ringing</dd></div>
+        <div><dt>residual, ascending p95</dt><dd>{f['resid_kN']:.1f} kN = {f['resid_pct']:.1f}% of peak — the peak is real</dd></div>
+        <div><dt>traced</dt><dd>all 8 levels to ±2.322%, back to −0.000% · converged</dd></div>
+        <div><dt>steps · wall clock</dt><dd>{f['steps']:,} · {f['hours']:.1f} h ≈ {f['hours']/24:.2f} d</dd></div>
+        <div><dt>vs the September cyclic</dt><dd>{f['peak']/139.9:.3f} × on peak (139.9 kN)</dd></div>
+        <div><dt>drift capacity</dt><dd>not measured — no failure switch was on</dd></div>
+      </dl>
+      <h3>smoothed, at matched displacement — outermost loop through each displacement</h3>
+      <div class="scroll"><table><thead><tr><th>displacement</th><th>C</th><th>Sep cyclic</th><th>option a push</th><th>test env.</th><th>C / test</th><th>Sep / test</th><th>C / Sep</th><th>C / opt a</th></tr></thead><tbody>{rows}</tbody></table></div>
+      <p><b>8–11% above the September cyclic at every displacement, and on top of the option a push.</b> C tracks the monotonic option a curve to within 2% (0.98–1.02 ×), so with the corner tied in, cycling no longer costs anything measurable. Both the September run and these ratios are 5 ms smoothed, so ringing does not enter them.</p>
+      <h3>hardening's own share at the loop tips</h3>
+      <div class="scroll"><table><thead><tr><th>level</th><th>C tips + / −</th><th>Sep tips + / −</th><th>iso share +</th><th>iso share −</th></tr></thead><tbody>{iso}</tbody></table></div>
+      <p><b>Isotropic hardening adds 2–3.5%, from 0.9% drift on.</b> The share is (C / option a) ÷ (Sep / A) at each tip. That cancels the toe fix (in both numerator and denominator) and the cost of cycling, leaving the iso flag. It is 1.000 up to 0.665%, 1.02 at 0.90%, 1.025–1.035 from 1.37% to 2.32%. So most of C's gain is the toe fix (option a over A is +6–7%). Two tips are left blank: the September run released at −0.437% and dropped again at its last −2.32% tip, and a monotonic pair cannot cancel those.</p>
+      <p><b>The large-drift gap stays.</b> C is flat at 144–147 kN from 0.66% to 2.32% while the test climbs to 163.8 kN at 68 mm: 0.88 × there, against 0.81 × for the September run. Closing it would take another ~13% at 68 mm, about four times what iso 0.02 gave.</p>
+      <h3>energy dissipated per cycle (∫V du over each full cycle)</h3>
+      <div class="scroll"><table><thead><tr><th>level</th><th>C, J</th><th>Sep, J</th><th>C / Sep</th></tr></thead><tbody>{en}<tr><td class="hi">total</td><td class="hi">{tc:,}</td><td class="hi">{ts:,}</td><td class="hi">{tc/ts:.3f}</td></tr></tbody></table></div>
+      <p>C's loops are fuller, not only taller: 1.21 × the September energy in total and 1.26–1.28 × in the last two levels, against ~1.09 × on force. The residual drift after each level is unchanged (+1.52 / −1.50% after the last, September +1.53 / −1.53%). There is no test number here, because the digitized record is an unordered point cloud.</p>
+      <h3>damage at the end of the protocol (strain viewer, change of length)</h3>
+      <div class="scroll"><table><thead><tr><th>run</th><th>cracked</th><th>past ε<sub>c0</sub></th><th>rotated &gt; 20°</th><th>bars yielded</th></tr></thead><tbody>
+        <tr><td>C</td><td>{cc:,}</td><td>{ccr}</td><td class="hi">{cro}</td><td>{cy}</td></tr>
+        <tr><td>Sep cyclic</td><td>{sc:,}</td><td>{scr}</td><td class="hi">{sro}</td><td>{sy}</td></tr></tbody></table></div>
+      <p><b>The corner mechanism is gone under cycling too:</b> 30 rotated struts against 260, with cracking, crushing and yield nearly unchanged.</p>
+      <p><b>Limits.</b> Iso a1 = a3 = 0.02 is our assumption; the source steel is kinematic only. Steel rupture is off and the concrete residual is 0.2, so the wall cannot fail and "no level fell to 80%" is not a capacity. Bar buckling is not modelled.</p>
+      {f'<img src="{f["fig_comparison"]}" alt="C loops over the digitized Fig. 9(b) record, its envelope and Aydin" style="border-radius:6px;border:1px solid var(--line)">' if f.get("fig_comparison") else ""}
+    </article>'''
+
 def sw(kind, color):
     if kind == "run":
         return f'<svg width="34" height="12" viewBox="0 0 34 12"><line x1="1" y1="6" x2="33" y2="6" stroke="{color}" stroke-width="2.2"/><circle cx="8" cy="6" r="3" fill="{color}"/><circle cx="26" cy="6" r="3" fill="{color}"/></svg>'
@@ -239,6 +499,8 @@ def sw(kind, color):
 CLOUD_LEG = f'<span>{sw("cloud","var(--faint)")}<span><b>test loops</b> — the digitized Fig. 9(b) cyclic record, grey background</span></span>'
 LEGEND_PUSH = (
     '<div class="legend">'
+    + f'<span>{sw("run","var(--hoop)")}<span><b>option a</b> · twin + hoops tied to the edge · {HOOP_STATE}</span></span>'
+    + f'<span>{sw("run","var(--ink)")}<span><b>pushover twin of the cyclic</b> · measured inputs · {TWIN_STATE}</span></span>'
     + f'<span>{sw("run","var(--b15)")}<span><b>b = 0.015</b> · comp linear · f<sub>y</sub> 414 · top band — finished</span></span>'
     + f'<span>{sw("run","var(--run)")}<span><b>b = 0.01</b> · comp linear · f<sub>y</sub> 414 · top band — finished</span></span>'
     + f'<span>{sw("run","var(--uni)")}<span><b>uniform 30.5</b> · crushing · b = 0.01 · Stage 1 — finished</span></span>'
@@ -249,7 +511,10 @@ LEGEND_PUSH = (
     + CLOUD_LEG + '</div>')
 LEGEND_CYC = (
     '<div class="legend">'
-    + f'<span>{sw("run","var(--cyc)")}<span><b>model loops</b> — the running crushing cyclic, 50k-step console samples</span></span>'
+    + f'<span>{sw("run","var(--ink)")}<span><b>pushover twin</b> — same model, monotonic, {TWIN_STATE}</span></span>'
+    + f'<span>{sw("run","var(--hoop)")}<span><b>option a</b> — twin + hoops tied to the edge, {HOOP_STATE}</span></span>'
+    + f'<span>{sw("run","var(--c2)")}<span><b>C</b> — cyclic, toe fix + iso 0.02, {run_state(CYC2)}, raw 50k-step console samples</span></span>'
+    + f'<span>{sw("run","var(--cyc)")}<span><b>model loops</b> — the finished crushing cyclic, measured inputs to ±2.32%, raw 50k-step console samples</span></span>'
     + CLOUD_LEG + '</div>')
 
 uni, gra = STATE["runs"]
@@ -259,20 +524,20 @@ html = f'''<title>RW2 Run Board</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 :root{{
-  --ground:#EEF1F3; --surface:#FFFFFF; --sunken:#E3E8EC; --ink:#171B20; --muted:#5A6470; --faint:#8791.9C;
+  --ground:#EEF1F3; --surface:#FFFFFF; --sunken:#E3E8EC; --ink:#171B20; --muted:#5A6470;
   --faint:#87919C; --line:#D5DBE1; --line-strong:#B9C2CB;
   --test:#A63D2F; --test-soft:#A63D2F1A; --gra:#1E5A86; --uni:#2E7D5B; --aydin:#7A6AA6;
-  --run:#B27A19; --run-soft:#B27A191C; --cyc:#0E7490; --b15:#B8457A; --ok:#1F6E4A; --ok-soft:#1F6E4A18; --warn:#A63D2F;
+  --run:#B27A19; --run-soft:#B27A191C; --cyc:#0E7490; --b15:#B8457A; --hoop:#7C3AED; --c2:#C026D3; --ok:#1F6E4A; --ok-soft:#1F6E4A18; --warn:#A63D2F;
   --display:"Archivo",-apple-system,BlinkMacSystemFont,sans-serif; --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }}
 @media (prefers-color-scheme:dark){{ :root:not([data-theme="light"]){{
   --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
   --line:#2A333C; --line-strong:#3D4854; --test:#D9705C; --test-soft:#D9705C22; --gra:#6FA8D6; --uni:#63B58E; --aydin:#B0A3D6;
-  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; }} }}
+  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; }} }}
 :root[data-theme="dark"]{{
   --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
   --line:#2A333C; --line-strong:#3D4854; --test:#D9705C; --test-soft:#D9705C22; --gra:#6FA8D6; --uni:#63B58E; --aydin:#B0A3D6;
-  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; }}
+  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; }}
 *{{box-sizing:border-box}}
 body{{background:var(--ground); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; margin:0}}
 .wrap{{max-width:700px; margin:0 auto; padding:26px 18px 56px; display:flex; flex-direction:column; gap:28px}}
@@ -327,8 +592,15 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
 
   <section class="sect">
     <h2>Running now</h2>
-    {cyc_block(CYC)}
-    <p><b>Why this cell.</b> The first cyclic attempt (<code>comp = linear</code>) was killed at 0.3% drift: its struts are <code>ElasticMultiLinear</code>, path-independent, so the wall came out nonlinear-elastic — single-valued loops, zero dissipation (D109). Concrete02 has real unload/reload rules. Its monotonic peak equals linear's on RW2 (139.4 vs 139.9 kN) but it sags lower late. <b>Assumed, not printed by the source:</b> b = 0.015, isotropic a1 = a3 = 0.02, and every protocol level — so loop shape and strength are fair comparisons, drift capacity is not. f<sub>y</sub> 414 is the nominal Grade 60 value.</p>
+    {cyc_block(CYC2) if not CYC2["done"] else ''}
+    {cyc_block(CYC) if CYC["alive"] and not CYC["done"] else ''}
+    {''.join(twin_block(r) for r in (HOOP, TWIN) if not r['done'])}
+    {'' if not all(r['done'] for r in (HOOP, TWIN, CYC2)) else '<div class="gates"><div class="gate"><div><div class="t">Nothing is running</div><div class="d">C finished 27 Oct 18:30 · the next run awaits your go</div></div><span class="chip todo">idle</span></div></div>'}
+    <div class="tiles">
+      <div class="tile"><span class="k">C · cyclic · finished 27 Oct</span><span class="v">{CYC2_FIN['peak']/TEST:.3f} ×</span><span class="s">{CYC2_FIN['peak']:.1f} kN, flat 0.66–2.32% · toe fix + iso 0.02 (Sep cyclic: {CYC_FIN['peak']/TEST:.3f} ×)</span></div>
+      <div class="tile"><span class="k">option a · finished 22 Oct</span><span class="v">0.887 ×</span><span class="s">flat 142–145 kN to 2.32% · no release (A: 0.879 ×, then 133)</span></div>
+      <div class="tile test"><span class="k">measured · Aydin</span><span class="v">163.3</span><span class="s">kN, Table 4 · Aydin's own lattice 1.040 ×</span></div>
+    </div>
   </section>
 
   <section class="sect">
@@ -349,12 +621,16 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
 
   <section class="sect">
     <h2>Cyclic comparison</h2>
-    <canvas id="cCyc" style="height:340px" aria-label="Running cyclic model loops over the digitized test loops, both quadrants"></canvas>
+    <canvas id="cCyc" style="height:340px" aria-label="Finished cyclic model loops over the digitized test loops, both quadrants"></canvas>
     {LEGEND_CYC}
   </section>
 
   <section class="sect">
     <h2>Finished runs</h2>
+    {c2_finished_block(CYC2, CYC2_FIN) if CYC2['done'] else ''}
+    {hoop_finished_block(HOOP, HOOP_FIN) if HOOP['done'] else ''}
+    {twin_finished_block(TWIN, TWIN_FIN) if TWIN['done'] else ''}
+    {cyc_finished_block(CYC, CYC_FIN) if CYC['done'] else ''}
     {run_block(HARD)}
     <p><b>Why hardening next.</b> With f<sub>y</sub> corrected to 414, the top band and the compression law both washed out (139.9 vs 139.4 kN) — so peak is left to f<sub>y</sub>-coupon, <b>hardening</b> and confinement. b = 0.01 is the low end for Grade 60; 0.015 is the realistic central value (f<sub>u</sub>/f<sub>y</sub> ≈ 1.55 at 10% strain). RW2's measured peak sits at ~1.5% drift, deep in the bars' strain-hardening range, so unlike squat Aldemir (where b moved capacity but not peak, D101) this should lift the peak here.</p>
     {run_block(LIN)}
@@ -415,17 +691,27 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
       <div class="step"><span class="n">stage 1</span><span class="w">Baseline pushover to 2.5%<small>crushing / solved / perfect — uniform 0.854 ×, graded 0.847 ×; grid-objective to 5% at every drift</small></span><span class="chip ok"><i></i>done</span></div>
       <div class="step"><span class="n">stage 2</span><span class="w">The matrix<small>compression law: linear = crushing on peak (139.9 vs 139.4 kN at f<sub>y</sub> 414); hardening pair b 0.01 / 0.015 — equal 0.857 × peaks, +6–8% at 58–73 mm</small></span><span class="chip ok"><i></i>done</span></div>
       <div class="step"><span class="n">stage 3</span><span class="w">Failure model<small>--steel-rupture × --concrete-residual 0, then b × ε<sub>su</sub>; likely also f<sub>y</sub> and a confined boundary grade</small></span><span class="chip todo">queued</span></div>
-      <div class="step"><span class="n">stage 4</span><span class="w">Cyclic<small>crushing · b 0.015 · iso 0.02 · ladder to 2.0% — levels invented, said so; the comp = linear attempt was killed (nonlinear-elastic, D109)</small></span><span class="chip live"><i></i>running</span></div>
+      <div class="step"><span class="n">stage 4</span><span class="w">Cyclic, measured inputs<small>coupon f<sub>y</sub> 434/448, kinematic b 0.02, confined boundary f'c 47.6, the test's own 8 levels to ±2.32% · 0.857 ×, 123.7 h (D113). Replaced the b 0.015 / invented-ladder plan; --steel-iso was inert (D112)</small></span><span class="chip ok"><i></i>done</span></div>
+      <div class="step"><span class="n">next · A</span><span class="w">Monotonic twin of the cyclic<small>143.5 kN = 0.879 × at 0.58%, 1.026 × the cyclic peak; cycling costs ~2% from 34 mm on; same step-down drift as the nominal runs · 9.2 h</small></span>{TWIN_CHIP}</div>
+      <div class="step"><span class="n">next · B</span><span class="w">Confined boundary ductility<small>the source's own confined law (Orakcal &amp; Wallace Table 3, r 1.90) falls at ~1,280 MPa per unit strain past its peak; our boundary grade falls at 1,773, the same as our web. B would set one number, the boundary's strain at residual, 0.0245 → ~0.033. A shows it would change the toe struts' stress at the peak by ~7% at most (p99 strain 0.0076: 39.6 vs 42.3 MPa), and the step-down looks like a corner mechanism rather than material softening, so B targets the wrong thing · not recommended as defined</small></span><span class="chip todo">proposed</span></div>
+      <div class="step"><span class="n">C</span><span class="w">Cyclic with the toe fix + isotropic hardening<small>the September cyclic plus hoops to the edge (D115) and iso a1 = a3 = 0.02 now applied (D112 fix); the test's 8 levels to ±2.32%, 122.4 h. Result: 146.9 kN = 0.900 ×, 1.08–1.11 × the September cyclic at matched displacement, on top of the option a push; iso alone adds 2–3.5% from 0.9% drift; 0.88 × the test at 68 mm remains (D117) · iso is our assumption: the source steel is kinematic only</small></span>{run_chip(CYC2)}</div>
+      <div class="step"><span class="n">option a</span><span class="w">Hoops tied to the edge (D115)<small>A's model with every hoop leg run out to the edge node line, so the corner cover is tied in at the 76 mm hoop pitch; pushed to 2.32%, ~9.5 h. Result: the release is gone, a flat 142–145 kN plateau to 2.32%, +6–7% over A at 34–68 mm — D114 confirmed (D116)</small></span>{HOOP_CHIP}</div>
+      <div class="step"><span class="n">fix</span><span class="w">Smoothed matched-displacement tables<small>D110: feed the comparison the 5 ms series, then rescore every RW2 run · no FE run</small></span><span class="chip todo">proposed</span></div>
     </div>
   </section>
 
   <section class="sect">
     <h2>Findings so far</h2>
     <div class="find">
+      <div class="f alert"><span class="t">C: the toe fix carries over to cycling; isotropic hardening adds only 2–3.5%</span><span class="b">146.9 kN smoothed = 0.900 × the test (September cyclic 0.857 ×), flat from 0.66% to 2.32%. At matched displacement C is 1.08–1.11 × the September run and sits on the option a push (0.98–1.02 ×), so cycling costs nothing measurable once the corner is tied in, and the end-of-protocol rotated struts fall from 260 to 30. Isolated as (C / option a) ÷ (Sep / A), iso a1 = a3 = 0.02 adds 1.02 × at 0.90% and 1.025–1.035 × from 1.37% on. The test still climbs to 163.8 kN at 68 mm, where C is 0.88 ×: about +13% that neither fix supplies.</span></div>
+      <div class="f alert"><span class="t">Confirmed: the step-down was the corner cover, and tying it in removes it</span><span class="b">Option a (D115) runs every hoop leg out to the edge node line, which is where the real hoop sits on this grid. A's sudden release at 0.58% disappears: the wall holds 142–145 kN to 2.32% drift instead of dropping to 133. The remaining gap to the test (0.87 × at 68 mm) is at large drift, where the test keeps climbing on steel hardening.</span></div>
+      <div class="f alert"><span class="t">The step-down looks like a corner mechanism, not crushing</span><span class="b">A releases in one instant at 21.5 mm (0.58%): the shear drops from about 159 to 68 kN and settles at 133. At its peak snapshot the edge nodes 30–92 mm above the base at the compressed corner had moved 22–29 mm outward, more than the top of the wall. The cyclic shows the same at both toes, and in the nominal b 0.015 run a corner node flipped below the base. With corotTruss, a node whose bracing has cracked can swing on the strut it has left. This may replace D106's reading that the step is the toe passing ε<sub>c0</sub>. Two snapshots per run cannot time it, so it is a hypothesis to check.</span></div>
+      <div class="f"><span class="t">Twin pushover: 0.879 ×, and cycling costs about 2%</span><span class="b">Same model as the cyclic, pushed monotonically to 2.32%: 143.5 kN at 0.58% drift against the cyclic's 139.9 at 0.44%. On 5 ms smoothed series the cyclic envelope sits at 0.98 × the push from 34 mm on, and at 0.91 × at 17 mm, because it released earlier. Both plateau at 131–137 kN, so the measured steel (b 0.02) does not lift the plateau.</span></div>
+      <div class="f alert"><span class="t">Cyclic with measured inputs: 0.857 ×, no level-to-level loss</span><span class="b">139.9 kN at 0.44% drift over the test's own 8 levels, the same 0.857 × as the best pushovers. Sampled loop tips sit at 124–133 kN from 0.65% out to ±2.32%. Whether cycling cost anything is open until a same-input pushover exists (next · A). The bars are kinematic-only b = 0.02 and no failure switch was on, so the flat top is what this model can do, not a capacity.</span></div>
       <div class="f alert"><span class="t">Peak here is a yield quantity, not a cracking one</span><span class="b">V<sub>flex</sub> at nominal f<sub>y</sub> is 0.82 × the test and the run plateaus at 0.85 ×. The f<sub>y</sub> / b / ε<sub>su</sub> axes will matter on this wall the way the compression law did not on Aldemir.</span></div>
       <div class="f"><span class="t">Grid-objective (D107)</span><span class="b">Graded 25 mm (bars on nodes, 32,423 elements, 33.2 h) against uniform 30.5 (bars snapped, 22,002 elements, 13.3 h): peak 0.992 ×, matched-drift ratio 0.98–1.05 throughout, residual 0.6% vs 0.9%. The graded grid buys exact bar placement at 2.5 × the cost and changes no answer; the matrix can run on the uniform grid.</span></div>
       <div class="f alert"><span class="t">Both grids, final: 0.85 × the test, and the model is stiff-then-weak</span><span class="b">139.4 kN at 0.50% against 163.3 measured; at 0.5% drift the model is 1.09 × the test envelope, at 1.5% it is 0.81 ×. No hardening and a toe that sheds to the bars at 0.6% against a test that keeps gaining to 1.5% on hardening and a confined boundary.</span></div>
-      <div class="f alert"><span class="t">Early softening under axial load</span><span class="b">7% off the peak by 0.64% drift. First candidate: the compressed boundary element passes ε<sub>c0</sub> = 0.00276 early under 378 kN on a 102 mm wall, and Concrete02 softens to 0.2 f<sub>c</sub> while the real boundary is confined by hoops at 76 mm — no confined grade here (the D66 reasoning was written for a 150 mm wall). Sampled, not yet measured.</span></div>
+      <div class="f alert"><span class="t">Early softening under axial load</span><span class="b">7% off the peak by 0.64% drift. First candidate: the compressed boundary element passes ε<sub>c0</sub> = 0.00276 early under 378 kN on a 102 mm wall, and Concrete02 softens to 0.2 f<sub>c</sub> while the real boundary is confined by hoops at 76 mm. The measured-materials grade (47.6 MPa) makes the boundary stronger but keeps the same softening shape, so it adds strength, not ductility (next · B).</span></div>
       <div class="f"><span class="t">5% soft against the continuum, by construction</span><span class="b">The uniaxial-field balance pins E/(1−ν²); bending reads C<sub>11</sub>(1−ν<sub>eff</sub>²) with the lattice's own ν<sub>eff</sub> = 0.41. Recorded as a property of the method, not fitted — a property Aldemir's squat wall hid.</span></div>
       <div class="f"><span class="t">Bars on nodes without a common divisor (D104)</span><span class="b"><code>--grid rebar</code>: bar axes become grid lines, gaps fill at the target, horizon in index space, strut areas scale with tributary width. Costs 2.4 × the uniform grid per run; buys exact bar placement, not a different answer so far.</span></div>
     </div>
@@ -439,17 +725,17 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
         <tr><td>SW-NC-FF</td><td>3.00</td><td class="dim">0.93 vs transformed</td><td>1.08 / 1.05 cyclic</td><td class="dim">plain bars — unfair</td></tr>
         <tr><td>WSH3</td><td>2.28</td><td class="dim">0.93 vs transformed</td><td>0.950 cyclic</td><td class="dim">deformed — fair</td></tr>
         <tr><td>Aldemir</td><td>0.75</td><td>0.999</td><td>0.997 push · 0.966 cyclic</td><td class="dim">not reported</td></tr>
-        <tr><td class="hi">RW2</td><td>3.00</td><td class="hi">0.951</td><td class="hi">0.854 / 0.847 push (uniform / graded)</td><td class="dim">not reported</td></tr>
+        <tr><td class="hi">RW2</td><td>3.00</td><td class="hi">0.951</td><td class="hi">0.900 cyclic (toe fix + iso) · 0.887 push (hoops to edge) · 0.879 push · 0.857 cyclic</td><td class="dim">not reported</td></tr>
       </tbody></table></div>
   </section>
 
-  <footer>Owed when the runs land: smoothed peak, ascending-branch residual, load-path split, damage figure; then master report, advisor page, run sheets, DECISIONS. Source: <code>examples/thomsen_wallace_wall/</code>, runs under <code>examples/output/thomsen_wallace_wall/study/</code>.</footer>
+  <footer>Still owed: the D110 smoothed matched-displacement fix in the harness and a rescore (done ad hoc for A vs the cyclic); the master report and advisor page (last built 22 Sep, before the cyclic). Done: D113, the cyclic's run sheet; D117, C scored on smoothed series. Source: <code>examples/thomsen_wallace_wall/</code>, runs under <code>examples/output/thomsen_wallace_wall/study/</code>.</footer>
 </div>
 <script>
 (function(){{
   var R={json.dumps(REF)}, TEST={TEST};
-  var PUSH={json.dumps([{ "c": r["color"], "pts": [[s[1], s[2]] for s in r["samples"]] } for r in (uni, gra, LIN, HARD)])};
-  var CYCR={json.dumps([{ "c": CYC["color"], "pts": [[s[1], s[2]] for s in CYC["samples"]] }])};
+  var PUSH={json.dumps([{ "c": r["color"], "pts": [[s[1], s[2]] for s in r["samples"]] } for r in (uni, gra, LIN, HARD, TWIN, HOOP)])};
+  var CYCR={json.dumps([{ "c": CYC["color"], "pts": [[s[1], s[2]] for s in CYC["samples"]] }, { "c": TWIN["color"], "pts": [[s[1], s[2]] for s in TWIN["samples"]] }, { "c": HOOP["color"], "pts": [[s[1], s[2]] for s in HOOP["samples"]] }, { "c": CYC2["color"], "pts": [[s[1], s[2]] for s in CYC2["samples"]] }])}, CYC_LIVE={'true' if CYC['alive'] and not CYC['done'] else 'false'};
   function css(v){{return getComputedStyle(document.documentElement).getPropertyValue(v.slice(4,-1)).trim();}}
   function draw(id,xlim,ylim,runs,o){{ o=o||{{}};
     var c=document.getElementById(id); if(!c) return; var W=c.clientWidth||660,Hh=c.clientHeight||300;
@@ -469,7 +755,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
       if(o.last&&r.pts.length){{ var q=r.pts[r.pts.length-1]; g.strokeStyle=col; g.lineWidth=2; g.beginPath(); g.arc(X(q[0]),Y(q[1]),6,0,6.3); g.stroke(); }} }});
     g.fillStyle=ink; g.font='11px IBM Plex Sans, sans-serif'; g.fillText('base shear (kN)  vs  drift (%) = top displacement / 3660 mm', L+6, T+12);
   }}
-  function all(){{ draw('cPush',[0,2.1],[0,180],PUSH,{{refs:true,ys:30,dot:2.2}}); draw('cCyc',[-2.1,2.1],[-200,200],CYCR,{{axes0:true,lw:1.6,dot:1.8,last:true}}); }}
+  function all(){{ draw('cPush',[0,2.1],[0,180],PUSH,{{refs:true,ys:30,dot:2.2}}); draw('cCyc',[-2.5,2.5],[-200,200],CYCR,{{axes0:true,lw:1.6,dot:1.8,last:CYC_LIVE}}); }}
   all(); window.addEventListener('resize',all);
   if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',all);
 }})();

@@ -1,0 +1,233 @@
+<title>RW2 Strain Viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one tall canvas of the wall (the subject is 1:3), controls above, readouts below; the
+   board's tokens so the two pages read as one set. */
+:root{
+  --ground:#EEF1F3; --surface:#FFFFFF; --sunken:#E3E8EC; --ink:#171B20; --muted:#5A6470; --faint:#87919C;
+  --line:#D5DBE1; --line-strong:#B9C2CB;
+  --pos:#C0392B; --neg:#1F5FA8; --neutral:#C9D0D7; --rot:#D97706; --steel:#3A434D; --yield:#B45309; --sel:#7C3AED;
+  --display:"Archivo",-apple-system,BlinkMacSystemFont,sans-serif; --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
+  --line:#2A333C; --line-strong:#3D4854;
+  --pos:#F07A68; --neg:#6FA8E8; --neutral:#38424C; --rot:#F59E0B; --steel:#AEB8C2; --yield:#FBBF24; --sel:#C4B5FD; color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
+  --line:#2A333C; --line-strong:#3D4854;
+  --pos:#F07A68; --neg:#6FA8E8; --neutral:#38424C; --rot:#F59E0B; --steel:#AEB8C2; --yield:#FBBF24; --sel:#C4B5FD; color-scheme:dark; }
+*{box-sizing:border-box}
+body{background:var(--ground); color:var(--ink); font:15px/1.5 var(--sans); margin:0; -webkit-font-smoothing:antialiased}
+.wrap{max-width:760px; margin:0 auto; padding-inline:16px; padding-block:22px 48px; display:flex; flex-direction:column; gap:16px}
+.eyebrow{font:500 11px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--faint)}
+h1{font:700 28px/1.1 var(--display); letter-spacing:-.02em; margin:6px 0 4px; text-wrap:balance}
+.lead{margin:0; color:var(--muted); font-size:14px; max-width:64ch}
+.controls{display:flex; flex-direction:column; gap:8px}
+.row{display:flex; flex-wrap:wrap; align-items:center; gap:6px}
+.row .lbl{font:500 10.5px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--faint); min-width:74px}
+.seg{display:inline-flex; flex-wrap:wrap; border:1px solid var(--line-strong); border-radius:5px; overflow:hidden; background:var(--surface)}
+.seg button{font:500 12.5px/1 var(--sans); color:var(--muted); background:transparent; border:0; border-right:1px solid var(--line); padding:8px 11px; cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink); color:var(--surface)}
+.seg button:focus-visible, .canvasbox:focus-visible{outline:2px solid var(--sel); outline-offset:2px}
+.canvasbox{position:relative; background:var(--surface); border:1px solid var(--line); border-radius:6px; overflow:hidden; touch-action:none}
+canvas{display:block; width:100%; height:min(72vh, 820px); cursor:grab}
+.hud{position:absolute; left:10px; top:8px; font:12px/1.4 var(--mono); color:var(--muted); pointer-events:none; text-shadow:0 0 3px var(--surface)}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px} @media (max-width:560px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:12px 14px; min-width:0; display:flex; flex-direction:column; gap:8px}
+.card h2{font:600 15px/1.2 var(--display); margin:0}
+dl{margin:0; display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font:12.5px/1.35 var(--mono); font-variant-numeric:tabular-nums}
+dt{color:var(--faint)} dd{margin:0; text-align:right}
+.legend{display:flex; flex-direction:column; gap:6px; font:12.5px/1.35 var(--sans); color:var(--muted)}
+.legend .it{display:flex; align-items:center; gap:8px} .legend b{color:var(--ink); font-weight:600}
+.sw{flex:none; width:28px; height:0; border-top:3px solid}
+.bar{height:12px; border-radius:2px; border:1px solid var(--line)}
+.ticks{display:flex; justify-content:space-between; font:10.5px/1 var(--mono); color:var(--faint)}
+.notes{display:flex; flex-direction:column; gap:6px; font-size:13.5px; color:var(--muted)} .notes p{margin:0; max-width:68ch} .notes b{color:var(--ink)}
+.empty{color:var(--faint); font:12.5px var(--mono)}
+</style>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Thomsen &amp; Wallace RW2 · lattice · strut by strut</div>
+    <h1>RW2 strain viewer</h1>
+    <p class="lead">Every strut of the wall at a run's peak and at its end. Zoom into the compressed toe to see whether the corner crushes or the cover is pushed out (D114), and whether tying it in with the hoops changes that (D115).</p>
+  </header>
+
+  <section class="controls" aria-label="View controls">
+    <div class="row"><span class="lbl">Run</span><div class="seg" id="runSeg"></div></div>
+    <div class="row"><span class="lbl">Snapshot</span><div class="seg" id="snapSeg"></div></div>
+    <div class="row"><span class="lbl">Colour by</span><div class="seg" id="modeSeg"></div></div>
+    <div class="row"><span class="lbl">Deformation</span><div class="seg" id="defSeg"></div></div>
+    <div class="row"><span class="lbl">Show</span><div class="seg" id="showSeg"></div></div>
+    <div class="row"><span class="lbl">Zoom to</span><div class="seg" id="zoomSeg"></div></div>
+  </section>
+
+  <div class="canvasbox" id="box" tabindex="0" aria-label="Wall lattice; drag to pan, scroll or pinch to zoom, tap a strut to inspect it">
+    <canvas id="cv"></canvas>
+    <div class="hud" id="hud"></div>
+  </div>
+
+  <div class="grid2">
+    <section class="card" aria-live="polite">
+      <h2>Selected strut</h2>
+      <div id="pick" class="empty">Tap a strut to read its strain and rotation.</div>
+    </section>
+    <section class="card">
+      <h2>This snapshot</h2>
+      <dl id="stats"></dl>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Legend</h2>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="card notes">
+    <h2>How to read it</h2>
+    <p><b>Strain is the change of length</b> of each strut, which is what these corotational struts feel. The run's own damage figure uses a linear projection instead, and that reads a strut which has swung round as "strained": the −2 strains at the corner in D114 were rotations, not crushing. So rotation is shown as its own class here.</p>
+    <p><b>Peak</b> is the step with the largest raw base shear. For A that is the sudden release at 21.6 mm; option a has no release, so its largest raw value falls on the plateau at 59.2 mm. For the cyclic it is a ringing spike on a negative half-cycle (about −12.8 mm), so its compressed toe is the LEFT one. <b>End</b> is the last step (85 mm for the pushovers, back to zero for the cyclic).</p>
+    <p><b>Thresholds:</b> cracked above 6.5×10⁻⁵ (f<sub>t</sub>/E); crushed below −2.8×10⁻³ (past ε<sub>c0</sub>); rotated more than 20°; steel yielded beyond 434/200,000. Deformation 1× is true scale.</p>
+  </section>
+</div>
+<script>
+(function(){
+  var D = /*__DATA__*/null;
+  function dec(s, T){ var b = atob(s), u = new Uint8Array(b.length); for (var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return new T(u.buffer); }
+  var XY = dec(D.xy, Float32Array), EL = dec(D.el, Int32Array), NE = D.n_el, TH = D.thresholds;
+  var SN = D.snaps.map(function(s){ return Object.assign({}, s, {E: dec(s.eps, Float32Array), R: dec(s.rot, Float32Array), U: dec(s.u, Float32Array)}); });
+  var runs = []; SN.forEach(function(s){ if (runs.every(function(r){return r.key!==s.run;})) runs.push({key:s.run, label:s.label}); });
+  var st = {run: runs[0].key, what: "peak", mode: "damage", def: 1, show: "all", sel: -1};
+  try { var saved = JSON.parse(localStorage.getItem("rw2sv") || "null"); if (saved) { ["mode","def","show"].forEach(function(k){ if (saved[k]!==undefined) st[k]=saved[k]; }); } } catch(e) {}
+  function snap(){ return SN.find(function(s){ return s.run===st.run && s.what===st.what; }) || SN.find(function(s){ return s.run===st.run; }); }
+
+  var cv = document.getElementById("cv"), box = document.getElementById("box"), g = cv.getContext("2d");
+  var view = {cx: 610, cy: 1830, k: 0.2};
+  var ZOOMS = {wall: [-60, 1280, -80, 3740], right: [880, 1310, -70, 470], left: [-90, 340, -70, 470], base: [-60, 1280, -70, 1300]};
+  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+  function fit(z){ var r = ZOOMS[z], W = cv.clientWidth, H = cv.clientHeight;
+    view.cx = (r[0]+r[1])/2; view.cy = (r[2]+r[3])/2; view.k = Math.min(W/(r[1]-r[0]), H/(r[3]-r[2])); draw(); }
+
+  // colour of a strain on the symlog scale, binned so lines batch by stroke style
+  var NB = 24;
+  function hex(c){ c = c.replace("#",""); if (c.length===3) c = c.split("").map(function(x){return x+x;}).join(""); return [parseInt(c.slice(0,2),16), parseInt(c.slice(2,4),16), parseInt(c.slice(4,6),16)]; }
+  function mix(a, b, t){ return "rgb(" + [0,1,2].map(function(i){ return Math.round(a[i]+(b[i]-a[i])*t); }).join(",") + ")"; }
+  function strainBin(e){ var a = Math.abs(e); if (!(a > 1e-5)) return 0; var t = (Math.log10(a)+5)/4; t = Math.max(0, Math.min(1, t)); var b = 1 + Math.min(NB-1, Math.floor(t*NB)); return e > 0 ? b : -b; }
+
+  function pos(s){ var n = D.n_nodes, P = new Float32Array(2*n), k = st.def; for (var i=0;i<2*n;i++) P[i] = XY[i] + k*s.U[i]; return P; }
+
+  function draw(){
+    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); g.setTransform(dpr,0,0,dpr,0,0);
+    g.fillStyle = css("--surface"); g.fillRect(0,0,W,H);
+    var s = snap(), P = pos(s), E = s.E, R = s.R;
+    function X(x){ return (x-view.cx)*view.k + W/2; } function Y(y){ return H/2 - (y-view.cy)*view.k; }
+    // base line and boundary-element outline for orientation
+    g.strokeStyle = css("--line-strong"); g.lineWidth = 1; g.setLineDash([4,4]);
+    var z = D.zones; [[0, z.be_width], [z.length - z.be_width, z.length]].forEach(function(b){ g.strokeRect(X(b[0]), Y(z.be_height), (b[1]-b[0])*view.k, z.be_height*view.k); });
+    g.setLineDash([]); g.beginPath(); g.moveTo(X(-200), Y(0)); g.lineTo(X(z.length+200), Y(0)); g.stroke();
+    var groups = {}, order = [];
+    function add(key, style, w, i){ var gk = groups[key]; if (!gk){ gk = groups[key] = {style: style, w: w, idx: []}; order.push(key); } gk.idx.push(i); }
+    var pos_ = hex(css("--pos")), neg_ = hex(css("--neg")), neu_ = hex(css("--neutral"));
+    var showC = st.show !== "steel", showS = st.show !== "concrete";
+    for (var i=0;i<NE;i++){
+      var e = E[i]; if (e !== e) continue;
+      var kind = EL[3*i+2];
+      if (kind === 0 ? !showC : !showS) continue;
+      if (st.mode === "strain"){
+        var b = strainBin(e), t = Math.abs(b)/NB;
+        add((kind?"s":"c") + b, b===0 ? css("--neutral") : mix(neu_, b>0?pos_:neg_, Math.pow(t,0.8)), kind ? 1.6 : 1.1, i);
+      } else if (kind === 0){
+        if (R[i] > TH.rot_deg) add("rot", css("--rot"), 3.2, i);
+        else if (e < -TH.crush) add("crush", css("--neg"), 2.4, i);
+        else if (e > TH.crack) add("crack", css("--pos"), 1.2, i);
+        else add("intact", css("--neutral"), 0.8, i);
+      } else {
+        if (Math.abs(e) > TH.yield) add("yield", css("--yield"), 2.4, i);
+        else add("steel", css("--steel"), 1.2, i);
+      }
+    }
+    var rank = {intact:0, crack:1, steel:2, crush:3, yield:4, rot:5};
+    order.sort(function(a,b){ var ra = rank[a]!==undefined?rank[a]:(a[0]==="s"?2:0)+Math.abs(parseInt(a.slice(1)))/100, rb = rank[b]!==undefined?rank[b]:(b[0]==="s"?2:0)+Math.abs(parseInt(b.slice(1)))/100; return ra-rb; });
+    order.forEach(function(key){ var gk = groups[key]; g.strokeStyle = gk.style; g.lineWidth = gk.w; g.beginPath();
+      gk.idx.forEach(function(i){ var a = EL[3*i], c = EL[3*i+1]; g.moveTo(X(P[2*a]), Y(P[2*a+1])); g.lineTo(X(P[2*c]), Y(P[2*c+1])); }); g.stroke(); });
+    if (st.sel >= 0){ var a = EL[3*st.sel], c = EL[3*st.sel+1]; g.strokeStyle = css("--sel"); g.lineWidth = 4.5; g.beginPath(); g.moveTo(X(P[2*a]), Y(P[2*a+1])); g.lineTo(X(P[2*c]), Y(P[2*c+1])); g.stroke(); }
+    document.getElementById("hud").textContent = s.label + " · " + (s.what==="peak"?"peak":"end") + " · top " + (s.top_mm>=0?"+":"") + s.top_mm.toFixed(1) + " mm" + (st.def!==1 ? " · deformation " + st.def + "×" : "");
+    stats(s); pick(s);
+  }
+
+  function stats(s){
+    var t = s.stats, rows = [["top displacement", (s.top_mm>=0?"+":"")+s.top_mm.toFixed(1)+" mm"], ["drift", (s.drift_pct>=0?"+":"")+s.drift_pct.toFixed(3)+" %"],
+      ["concrete cracked", t.cracked.toLocaleString()], ["concrete past ε_c0", t.crushed.toLocaleString()], ["concrete rotated > 20°", t.rotated.toLocaleString()], ["steel yielded", t.yielded.toLocaleString()]];
+    document.getElementById("stats").innerHTML = rows.map(function(r){ return "<dt>"+r[0]+"</dt><dd>"+r[1]+"</dd>"; }).join("");
+  }
+  function pick(s){
+    var el = document.getElementById("pick"); if (st.sel < 0){ el.className="empty"; el.textContent = "Tap a strut to read its strain and rotation."; return; }
+    var i = st.sel, a = EL[3*i], c = EL[3*i+1], kind = ["concrete","longitudinal bar","hoop / horizontal bar"][EL[3*i+2]], e = s.E[i], r = s.R[i];
+    var cls = e!==e ? "not in this run" : EL[3*i+2] ? (Math.abs(e)>TH.yield?"yielded":"elastic") : r>TH.rot_deg ? "rotated (mechanism)" : e<-TH.crush ? "past ε_c0 (crushing)" : e>TH.crack ? "cracked" : "intact";
+    var L = Math.hypot(XY[2*c]-XY[2*a], XY[2*c+1]-XY[2*a+1]);
+    el.className = ""; el.innerHTML = "<dl>" + [["type", kind], ["from", "("+XY[2*a].toFixed(1)+", "+XY[2*a+1].toFixed(1)+") mm"], ["to", "("+XY[2*c].toFixed(1)+", "+XY[2*c+1].toFixed(1)+") mm"],
+      ["length", L.toFixed(1)+" mm"], ["strain", e!==e ? "—" : (e>=0?"+":"")+e.toExponential(2)], ["rotation", r!==r ? "—" : r.toFixed(1)+"°"], ["state", cls]]
+      .map(function(r){ return "<dt>"+r[0]+"</dt><dd>"+r[1]+"</dd>"; }).join("") + "</dl>";
+  }
+  function legend(){
+    var L = document.getElementById("legend");
+    if (st.mode === "damage"){
+      var it = [["--neutral","intact concrete"],["--pos","cracked (tension above f_t/E)"],["--neg","past ε_c0 (crushing)"],["--rot","rotated more than 20° — a node swinging on a strut, the mechanism of D114"],["--steel","steel, elastic"],["--yield","steel, yielded"]];
+      L.innerHTML = it.map(function(x){ return '<span class="it"><span class="sw" style="border-color:var('+x[0]+')"></span><span><b>'+x[1].split(" ")[0]+'</b> '+x[1].split(" ").slice(1).join(" ")+'</span></span>'; }).join("");
+    } else {
+      L.innerHTML = '<div class="bar" style="background:linear-gradient(90deg,var(--neg),var(--neutral) 50%,var(--pos))"></div>' +
+        '<div class="ticks"><span>−10⁻¹</span><span>−10⁻³</span><span>±10⁻⁵</span><span>+10⁻³</span><span>+10⁻¹</span></div>' +
+        '<span class="it"><span><b>Blue</b> shortens, <b>red</b> lengthens, on a log scale of |strain|; below 10⁻⁵ is neutral. Bars are drawn slightly thicker.</span></span>';
+    }
+  }
+
+  function seg(id, items, key){
+    var el = document.getElementById(id);
+    el.innerHTML = items.map(function(x){ return '<button type="button" data-v="'+x[0]+'" aria-pressed="'+(String(st[key])===String(x[0]))+'">'+x[1]+'</button>'; }).join("");
+    el.addEventListener("click", function(ev){ var b = ev.target.closest("button"); if (!b) return;
+      var v = b.dataset.v; st[key] = key==="def" ? parseFloat(v) : v;
+      el.querySelectorAll("button").forEach(function(x){ x.setAttribute("aria-pressed", String(x.dataset.v===v)); });
+      try { localStorage.setItem("rw2sv", JSON.stringify({mode: st.mode, def: st.def, show: st.show})); } catch(e) {}
+      if (key==="mode") legend(); draw(); });
+  }
+  seg("runSeg", runs.map(function(r){ return [r.key, r.label]; }), "run");
+  seg("snapSeg", [["peak","Peak"],["end","End"]], "what");
+  seg("modeSeg", [["damage","Damage"],["strain","Strain"]], "mode");
+  seg("defSeg", [["0","0×"],["1","1×"],["3","3×"],["10","10×"]], "def");
+  seg("showSeg", [["all","All"],["concrete","Concrete"],["steel","Steel"]], "show");
+  var zs = document.getElementById("zoomSeg");
+  zs.innerHTML = [["wall","Whole wall"],["base","Bottom 1.2 m"],["right","Right toe"],["left","Left toe"]].map(function(x){ return '<button type="button" data-z="'+x[0]+'" aria-pressed="false">'+x[1]+'</button>'; }).join("");
+  zs.addEventListener("click", function(ev){ var b = ev.target.closest("button"); if (b) fit(b.dataset.z); });
+
+  // pan, zoom, pinch, tap
+  var ptrs = {}, start = null, moved = false;
+  function world(px, py){ var W = cv.clientWidth, H = cv.clientHeight; return [(px - W/2)/view.k + view.cx, view.cy - (py - H/2)/view.k]; }
+  cv.addEventListener("pointerdown", function(e){ cv.setPointerCapture(e.pointerId); ptrs[e.pointerId] = [e.offsetX, e.offsetY]; moved = false;
+    start = {x: e.offsetX, y: e.offsetY, cx: view.cx, cy: view.cy, k: view.k, d: null}; var ids = Object.keys(ptrs);
+    if (ids.length === 2){ var a = ptrs[ids[0]], b = ptrs[ids[1]]; start.d = Math.hypot(a[0]-b[0], a[1]-b[1]); start.m = [(a[0]+b[0])/2, (a[1]+b[1])/2]; } });
+  cv.addEventListener("pointermove", function(e){ if (!(e.pointerId in ptrs) || !start) return; ptrs[e.pointerId] = [e.offsetX, e.offsetY]; var ids = Object.keys(ptrs);
+    if (ids.length === 2 && start.d){ var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a[0]-b[0], a[1]-b[1]); var w0 = (function(){ var W = cv.clientWidth, H = cv.clientHeight; return [(start.m[0]-W/2)/start.k + start.cx, start.cy - (start.m[1]-H/2)/start.k]; })();
+      view.k = start.k * d / start.d; var W = cv.clientWidth, H = cv.clientHeight; view.cx = w0[0] - (start.m[0]-W/2)/view.k; view.cy = w0[1] + (start.m[1]-H/2)/view.k; moved = true; draw(); return; }
+    var dx = e.offsetX - start.x, dy = e.offsetY - start.y; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+    if (moved){ view.cx = start.cx - dx/view.k; view.cy = start.cy + dy/view.k; draw(); } });
+  function up(e){ var wasTap = !moved && Object.keys(ptrs).length === 1; delete ptrs[e.pointerId]; if (wasTap) tap(e.offsetX, e.offsetY); if (!Object.keys(ptrs).length) start = null; }
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", function(e){ delete ptrs[e.pointerId]; start = null; });
+  cv.addEventListener("wheel", function(e){ e.preventDefault(); var w = world(e.offsetX, e.offsetY), f = Math.exp(-e.deltaY*0.0015);
+    view.k *= f; var W = cv.clientWidth, H = cv.clientHeight; view.cx = w[0] - (e.offsetX - W/2)/view.k; view.cy = w[1] + (e.offsetY - H/2)/view.k; draw(); }, {passive: false});
+  function tap(px, py){ var s = snap(), P = pos(s), best = -1, bd = 1e9, W = cv.clientWidth, H = cv.clientHeight;
+    for (var i=0;i<NE;i++){ if (s.E[i] !== s.E[i]) continue; var kind = EL[3*i+2]; if (kind === 0 ? st.show==="steel" : st.show==="concrete") continue;
+      var a = EL[3*i], c = EL[3*i+1], mx = ((P[2*a]+P[2*c])/2 - view.cx)*view.k + W/2, my = H/2 - ((P[2*a+1]+P[2*c+1])/2 - view.cy)*view.k, d = Math.hypot(mx-px, my-py);
+      if (d < bd){ bd = d; best = i; } }
+    st.sel = bd < 16 ? best : -1; draw(); }
+  box.addEventListener("keydown", function(e){ var step = 40/view.k;
+    if (e.key==="ArrowLeft") view.cx -= step; else if (e.key==="ArrowRight") view.cx += step; else if (e.key==="ArrowUp") view.cy += step; else if (e.key==="ArrowDown") view.cy -= step;
+    else if (e.key==="+"||e.key==="=") view.k *= 1.25; else if (e.key==="-") view.k /= 1.25; else return; e.preventDefault(); draw(); });
+
+  legend(); fit("right");
+  window.addEventListener("resize", draw);
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function(){ legend(); draw(); });
+})();
+</script>

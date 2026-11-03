@@ -3703,3 +3703,205 @@ The result points, unchanged from Stage 1 (D106/D107), at this specimen's real a
 ductility** (to hold the toe past ε_c0) and **coupon strength / hardening** (to lift the plateau).
 The 2.45 GB `data.json` stays out of git (`examples/output/` is ignored); the run's own `report.md`
 is the record.
+
+### D114 — 2026-10-21 — RW2 pushover twin of the measured-input cyclic: 0.879× the test, cycling costs ~2%; the 0.58% step-down is a single sudden release with the compressed corner's cover nodes pushed out, a probable CORNER TRUSS MECHANISM that questions D106's "toe passes ε_c0" reading; option B (confined descending branch) not pursued as defined
+
+**The run.** `2026-10-21_141746_pushover_crushing-solved_perfect_guniform_m30.5_tb1000_d2.3224pct`,
+launched detached (D111), `run.py --analysis pushover --drift 0.023224 --materials measured --comp crushing
+--grid uniform --mesh 30.5 --top-band 1000`. Built model identical to the D113 cyclic (4,961 nodes /
+22,310 elements, same A_t, dt, T1, V_cr). `params.json` differs from the cyclic's only in analysis,
+drift (85.0 mm = the cyclic's largest level), proto, and `steel_iso` 0.0 — deliberately: since the
+D112 fix `--steel-iso 0.02` would now ACTIVATE isotropic hardening, while the cyclic actually ran
+kinematic-only. 2,534,414 explicit steps, 32,957 s (9.15 h, 65–84 steps/s), converged to 2.3224%.
+
+**Result.** Peak **143.5 kN (5 ms MA) at 0.577% drift = 0.879× the measured 163.3 kN**, flat top
+0.526–0.588%; raw maximum 158.8 kN is ringing (1.106×); ascending residual p95 1.3 kN = 0.9%. Against
+the cyclic's 139.9 kN: 1.026×. Against the nominal f_y-414 pushovers (139.4–140.0 kN): the coupon
+steel (434/448, b 0.02) and confined 47.6 grade add ~3% on peak and change nothing else — same
+step-down drift, same 131–137 kN plateau.
+
+**Cycling's cost, on SMOOTHED series (D110's fix applied ad hoc, not yet in the harness).** Push at the
+first sample ≥ u; cyclic = maximum of its smoothed series within ±0.25 mm of u; window 1,133 samples
+(5 ms) for both:
+
+| u (mm) | push | cyclic env. | test env. | push/test | cyclic/push |
+|---|---|---|---|---|---|
+| 17 | 141.7 | 129.2 | 126.4 | 1.121 | 0.911 |
+| 34 | 133.9 | 131.7 | 144.6 | 0.926 | 0.983 |
+| 51 | 133.3 | 131.0 | 154.9 | 0.861 | 0.983 |
+| 68 | 134.8 | 131.9 | 163.8 | 0.823 | 0.979 |
+
+Cycling costs ~2% from 34 mm on; 9% at 17 mm only because the cyclic released earlier (during its
+0.44% and −0.35% cycles) while the push held to 0.58%. The harness's own raw-window table reads
+1.144 / 0.931 / 0.875 / 0.827 — crest-inflated at 17 mm, as D110 predicts.
+
+**The step-down is ONE sudden event, and the corner moves first.** (1) The comparison figure shows a
+single-instant release at 21.5 mm: ~159 → ~68 → ~133 kN. (2) Base-moment split across it: verticals
+39 → 32%, diagonals 24 → 31%, rebar flat at 36%. (3) At `disps_peak` (top 21.6 mm) the edge nodes at
+the compressed corner, x = 1220 mm, y = 30.5 / 61 / 91.5 mm, had moved +25.8 / +29.4 / +21.9 mm
+OUTWARD — more than the top of the wall; by the end (85 mm) +65 / +70 / +48 mm. (4) The D113 cyclic
+shows the same at both toes: at its peak snapshot (top −12.8 mm) left-edge nodes up to y = 244 mm had
+moved −5 to −35 mm outward, and by the end −17 to −55 mm, with 260 concrete struts rotated > 20°.
+(5) The nominal `comp=linear` b = 0.015 pushover (2026-09-23) is the extreme case: at 17.8 mm top
+displacement node (1220, 30.5) had swung ~180° about its base strut to (1226, −30) — BELOW the base —
+and the edge column up to 250 mm had dropped 27 mm. **Reading:** x = 1220 is the cover line outside
+the boundary bars and is not tied by hoops; once its bracing struts crack, `corotTruss` lets a node
+swing on the strut it has left, so the corner cover leaves as a truss mechanism. A linear strain
+measure reads such a rotation as strain −2 (a "crushed" strut in `figure_damage`), so damage plots of
+these runs over-report crushing at the corners. **Status: hypothesis.** Only two snapshots (peak, end)
+exist per run, so the order of events — mechanism then release, or crushing then mechanism — is not
+resolved. The check is a short run with `node_history` (D63) on the toe nodes to ~0.8% drift.
+Until then D106's attribution of the 138 → 125 kN step to "the compressed toe passes ε_c0 and sheds
+its moment" is QUESTIONED, not superseded; D113's "confinement ductility" axis inherits the doubt.
+
+**Option B (confined descending branch for the boundary grade) — not pursued as defined.** The
+source's own confined law (Orakcal & Wallace 2006 Table 3: f'c 47.6, ε'c 0.0033, ε_cr 0.0037, r 1.90;
+Tsai curve, straight line past ε_cr) falls at −1,280 MPa per unit strain; our Concrete02 boundary grade
+at −1,773 (ε_U = 8ε_c0 binds over the length-regularized value for the orthogonal struts: 0.0246 vs
+0.0245). Their unconfined WEB falls at −4,645 against our −1,773 — ours is 2.6× more ductile there.
+At A's peak snapshot the p99 boundary-zone vertical-strut strain is 0.0076, where the two boundary laws
+differ by ≤ 7% (39.6 vs 42.3 MPa). And the source treats the cover as UNCONFINED, while our boundary
+grade includes it. So B would make the spalling cover MORE ductile, and the step-down appears to be
+geometric, not constitutive.
+
+**What follows.** C (the cyclic with isotropic hardening, ~124 h) inherits the corner behaviour; if
+the mechanism is confirmed and fixed (e.g. tie the cover nodes into the hoop cage, or give the cover
+its own unconfined grade), C on today's model would need repeating. Scoring script used here:
+smoothed matched displacement + corner checks, written ad hoc for this entry (not in the repo).
+
+### D115 — 2026-10-22 — Option a: an opt-in `--hoop-edge` that runs every hoop leg out to the panel's edge node line, ties the corner cover in, and is launched on A's exact model to test D114's corner-mechanism reading
+
+**Why.** D114 found that at A's 0.58% release the compressed corner's edge nodes (x = 1220 mm, 30–92 mm
+up) had already moved further outward than the top of the wall, and asked whether the step-down is a
+truss mechanism of the cover rather than concrete behaviour. On the uniform 30.5 mm grid the outer
+boundary bars (drawn at x = 19 / 1201) snap to x = 30.5 / 1189.5, and the hoops ran between bar lines
+only, so the edge node columns x = 0 / 1220 were cover concrete with no steel at all.
+
+**The change.** `specimen.rebars(hoop_to_edge=True)` starts each left hoop leg at the first grid line
+and ends each right leg at the last, instead of at the outer bar line. Physical basis: the hoop wraps
+OUTSIDE the outer bar, its leg 19 − 9.53/2 − 4.76/2 = 11.9 mm from the face; on this grid that snaps to
+the edge line (11.9 mm away), not to the bar line (18.6 mm). Effect on the build: +96 steel struts
+(48 hoop rows × 2 edges, A_HOOP_LINE = 35.6 mm², boundary steel), 22,310 → 22,406 elements, nodes,
+mass, A_t and dt unchanged. The snapped hoop rows are y = 30.5, 122, 183, 274.5 … — the corner node at
+y = 30.5 is tied, the nodes at 61 and 91.5 sit between hoops, as in the specimen at a 76 mm pitch.
+Threaded through `build._bars` / `wall_lattice(hoop_to_edge=)` / `models.build` and the RW2 registry
+(`hoop_edge`, run-name code `hoopedge`, schema v5); default OFF, verified to rebuild the D113/D114
+model identically (22,310 elements).
+
+**Run.** `2026-10-22_002417_pushover_crushing-solved_perfect_guniform_m30.5_tb1000_hoopedge_d2.3224pct`,
+A's command plus `--hoop-edge`, 2.32% target (the user's choice, same as A for a point-for-point
+comparison), launched detached (D111, pgid = pid, ppid = 1). The user chose this over D114's proposed
+node-history check: the result reads directly against A. Outcome to be logged as its own entry.
+
+### D116 — 2026-10-22 — Option a CONFIRMS D114: with the hoops tied to the edge, A's 0.58% release disappears and the wall holds a flat 142–145 kN to 2.32% drift, +6–7% over A from 34 mm on; D106's "toe passes ε_c0" reading of the step-down is SUPERSEDED
+
+**Run** (D115): `2026-10-22_002417_pushover_crushing-solved_perfect_guniform_m30.5_tb1000_hoopedge_d2.3224pct`,
+2,534,620 steps, 35,138 s (9.76 h), converged to 2.3224%. Smoothed (5 ms) curve FLAT from 0.604% to
+2.322% drift — the harness's "peak 144.8 kN = 0.887× at 2.32%" is an argmax over that plateau, not a
+measurement; raw maximum 161.3 kN is ringing (1.114×); ascending residual 1.0%. No release anywhere.
+
+**Against A, smoothed at matched displacement** (A from D114):
+
+| u (mm) | option a | A | test env. | a / test | A / test | a / A |
+|---|---|---|---|---|---|---|
+| 17 | 142.0 | 141.7 | 126.4 | 1.123 | 1.121 | 1.002 |
+| 34 | 142.6 | 133.9 | 144.6 | 0.986 | 0.926 | 1.065 |
+| 51 | 143.1 | 133.3 | 154.9 | 0.924 | 0.861 | 1.074 |
+| 68 | 142.3 | 134.8 | 163.8 | 0.869 | 0.823 | 1.056 |
+
+Base-moment split: verticals 39 → 38% across 0.58–0.65% (A: 39 → 32%), then 33/32% as the bars yield
+and take 40–42%. Corner: at the peak snapshot (top 59.2 mm) the one edge node BETWEEN hoops, (1220, 61),
+still bulges +39.7 mm, but only 3–5 concrete struts rotate > 20° (A 2–10, the cyclic 260) and the load
+path no longer goes with it.
+
+**What it settles.** A's step-down (and the 138 → 125 kN step of D106) was the un-hooped cover column
+being pushed out of the compressed corner as a truss mechanism — 96 hoop-leg steel struts of 35.6 mm²
+remove it. D106's attribution to "the toe passes ε_c0 and sheds its moment" is superseded; D113's
+"confinement ductility" axis loses its basis. Every earlier RW2 result on the uniform 30.5 grid carries
+the release (Stage 1 both grids, the hardening twins, the D113 cyclic), so their post-0.6% plateaus
+read ~6–7% low against a model with the cover tied in. The remaining gap is at LARGE drift (0.87× at
+68 mm, the test climbing to 163 kN): the steel-hardening question (C). Not yet checked: whether the
+graded grid (bars on nodes, D104) has the same un-hooped edge column.
+
+**Strain viewer** (`board/strain_viewer.py` + template): every strut at each run's peak and end, colour
+by strain (change of length — corotational) or damage class, with ROTATION > 20° as its own class
+because the runner's linear-projection strain reads a swung strut as "crushed" (D114). Published as a
+private artifact.
+
+### D117 — 2026-10-27 — C (the D113 cyclic + the D115 toe fix + isotropic hardening a1 = a3 = 0.02 that now reaches the bars) finishes at 0.900× the test: 1.08–1.11× the September cyclic at matched displacement and ON the option-a push, but iso adds only 2–3.5% — the toe fix carries the gain and the large-drift gap (0.88× at 68 mm) stays
+
+**Run:** `2026-10-22_170352_cyclic_crushing-solved_perfect_guniform_m30.5_iso0.02_tb1000_hoopedge_d2.3224pct_protomeasured`,
+launched detached 22 Oct 17:03 (D111), 34,131,359 explicit steps, 440,653 s (122.4 h), converged through
+the test's own 8 levels to ±2.322% and back to −0.000%. Same model as D113 except `--hoop-edge` (D115)
+and `--steel-iso 0.02`, which acts under `--materials measured` since the D112 fix.
+
+**Headline (5 ms smoothed, 1,133 samples):** 146.9 kN = **0.900×** the test (D113: 0.857×), flat within
+0.5% from 0.665% to 2.321% drift, so "drift at peak 2.322%" is an argmax over the plateau. Raw maximum
+157.6 kN at 1.794% is ringing (1.073×); ascending residual 1.3 kN = 0.9% of peak; steady residual
+27.6 kN = 18.8% (D113: 77.2 kN = 55.2% — the corner releases were the ringing source).
+
+**Scoring method.** `data.json` is 2.45 GB, so `disp`/`shear` were pulled with mmap + `np.fromstring`
+(30 s for four runs) instead of `json.load`. Matched displacement for a CYCLIC run = the outermost loop
+through u: the largest SIGNED smoothed shear within ±0.73 mm of u on that side. Recomputing the D113
+cyclic this way reproduces D114's smoothed envelope to ≤ 0.8 kN, and option a / A exactly. The run's
+own `report.md` reads 149.4 kN = 1.182× at 17 mm: that is the D110 raw-window ringing (the raw maximum
+in the window; smoothed 140.8), not a resistance.
+
+| u (mm) | C | Sep cyclic (D113) | option a push | test env. | C / test | Sep / test | C / Sep | C / opt a |
+|---|---|---|---|---|---|---|---|---|
+| +17 | 140.8 | 130.0 | 142.0 | 126.4 | 1.114 | 1.028 | 1.083 | 0.992 |
+| +34 | 144.2 | 132.1 | 142.6 | 144.6 | 0.997 | 0.914 | 1.092 | 1.011 |
+| +51 | 144.9 | 131.2 | 143.1 | 154.9 | 0.935 | 0.847 | 1.104 | 1.013 |
+| +68 | 144.6 | 132.0 | 142.3 | 163.8 | 0.883 | 0.806 | 1.095 | 1.016 |
+| −17 | −139.6 | −129.8 | −142.0 | −133.9 | 1.043 | 0.970 | 1.075 | 0.983 |
+| −34 | −143.2 | −130.7 | −142.6 | −145.4 | 0.985 | 0.899 | 1.095 | 1.004 |
+| −51 | −145.5 | −131.0 | −143.1 | −153.9 | 0.945 | 0.852 | 1.110 | 1.017 |
+| −68 | −141.2 | −130.9 | −142.3 | −161.3 | 0.875 | 0.811 | 1.079 | 0.992 |
+
+(negative-side test envelope interpolated from `board/rw2_ref.json`; the pushovers are mirrored.)
+
+**Cycling costs nothing once the corner is tied in.** C sits on the monotonic option-a curve to ±2%
+(0.983–1.017), where the D113 cyclic sat ~2% under A (D114) and released at its toes.
+
+**Hardening's own share**, at the smoothed loop tips: (C / option a) ÷ (Sep / A) cancels the toe fix (in
+both ratios) and the cost of cycling, leaving the iso flag:
+
+| level | C tips + / − | Sep tips + / − | iso share + | iso share − |
+|---|---|---|---|---|
+| ±0.437% | 140.0 / −139.2 | 139.6 / −127.9 | 1.000 | — (Sep released) |
+| ±0.665% | 145.6 / −144.8 | 134.0 / −133.6 | 1.002 | 1.000 |
+| ±0.900% | 145.0 / −144.0 | 133.8 / −133.2 | 1.022 | 1.019 |
+| ±1.372% | 145.2 / −146.0 | 130.8 / −131.4 | 1.032 | 1.033 |
+| ±1.836% | 144.6 / −145.4 | 133.4 / −133.2 | 1.025 | 1.032 |
+| ±2.322% | 146.6 / −144.6 | 133.4 / −124.4 | 1.035 | — (Sep dropped) |
+
+Levels 1–2 read 1.000 / 0.985. So iso a1 = a3 = 0.02 is worth **+2% at 0.90% drift and +2.5–3.5% from
+1.37% on**; the rest of C's +8–11% over the September run is the toe fix (option a over A is +6–7%,
+D116). Consistent with D109's measured single-strut response (1.10× saturation at ±10 ε_y), diluted by
+the concrete and the bars that never reach that range. A second cycle per level would not raise it
+(D109: the shift tracks the strain RANGE, 1.104× cycle 1 vs 1.102× cycles 2–3).
+
+**The large-drift gap stays.** C holds 144–147 kN from 0.66% to 2.32% while the test climbs to 163.8 kN
+at 68 mm: 0.88× there (D113 0.81×). Closing it needs about +13% at 68 mm, ~4× what iso gave. With
+kinematic b = 0.02, an extreme bar at 2.5% strain sits ~1.2 f_y on the bilinear asymptote, yet the wall
+stays flat — so either the bars are not that far up their branch or something sheds what they gain.
+Not yet measured; the cheap check is C's stored end snapshot (bar
+strains vs their hardening branch, compressed-toe strut strains vs ε_c0) before any new 120 h run.
+D116 removed the toe's basis for the 0.58% STEP only, not for the large-drift plateau.
+
+**Dissipation (C vs D113 only — the digitized record is an unordered cloud):** ∫V du per full cycle
+135 / 474 / 1,262 / 2,248 / 3,756 / 8,680 / 13,962 / 19,235 J against 135 / 472 / 1,231 / 2,124 / 3,396 /
+7,573 / 11,045 / 15,021 J: total **1.21×**, 1.26–1.28× in the last two levels against ~1.09× on force,
+so the loops are fuller, not only taller. Residual drift at zero force after each level is unchanged
+(+1.522 / −1.498% after the last; D113 +1.527 / −1.533%).
+
+**Damage at the end of the protocol** (strain viewer, change of length; rotation > 20° its own class):
+C 4,834 cracked / 16 past ε_c0 / **30 rotated** / 251 bars yielded, against D113's 4,848 / 22 / **260** /
+257. The toe fix removes the corner mechanism under cycling too; nothing else moves. C added to
+`board/strain_viewer.py` RUNS (snapshots: raw-peak capture at +65.7 mm, and the end).
+
+**Limits, to repeat with every number above.** iso 0.02 is OUR assumption — the source steel (Orakcal &
+Wallace 2006) is Menegotto-Pinto kinematic only. Steel rupture off and concrete residual 0.2 (D91/D97):
+the wall cannot fail, so "no level fell to 80%" is true by construction, not a drift capacity. No bar
+buckling. Fair: peak strength, matched-displacement envelope, loop shape and dissipation RELATIVE to
+D113, damage location.

@@ -145,6 +145,7 @@ def build(params: dict):
         concrete_residual=float(params["concrete_residual"]),
         steel_b=steel_b(params), length=length, height=height,
         top_band=float(params["top_band"]), top_band_pitch=float(params["top_band_pitch"]),
+        hoop_to_edge=bool(params.get("hoop_edge", False)),
         **bond_kwargs(params))
     gff = gf_factor(params)
     meta = {
@@ -164,6 +165,7 @@ def build(params: dict):
         "materials": params.get("materials", "nominal"),
         "top_band_mm": float(params["top_band"]),
         "top_band_pitch_mm": float(params["top_band_pitch"]),
+        "hoop_to_edge": bool(params.get("hoop_edge", False)),
         "gf_factor": gff,
         "material_overrides": overrides,
         "area_mm2": cal.area,

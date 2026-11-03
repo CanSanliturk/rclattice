@@ -914,6 +914,37 @@ the thin-nonlinear-beam lattice instability, D34).
   hardening (lift the plateau). data.json 2.45 GB stays out of git (`examples/output/` ignored); the
   run's own `report.md` is the record.
 
+- RW2 PUSHOVER TWIN + A SUSPECTED CORNER MECHANISM (D114, 2026-10-21): the D113 cyclic's exact model
+  pushed monotonically to 2.32% (iso 0 on purpose — after D112 the flag would now act), 9.15 h,
+  converged. **Peak 143.5 kN = 0.879x the test at 0.58%**, 1.026x the cyclic; on 5 ms smoothed series
+  the cyclic envelope is 0.98x the push from 34 mm on (cycling costs ~2%). Measured materials add ~3%
+  on peak over the nominal pushovers and nothing else. **The 0.58% step-down is one sudden release
+  with the compressed corner's cover nodes (x = 1220, y 30-92 mm) already pushed further outward than
+  the top of the wall** — likewise both toes of the cyclic, and a node flipped below the base in the
+  2026-09-23 b0.015 run. Probable truss mechanism of the un-hooped cover line under corotTruss, which
+  QUESTIONS D106's "toe passes eps_c0" reading. Hypothesis until node histories time it. Option B
+  (confined descending branch) not pursued: the source's confined slope is -1,280 vs our -1,773, a
+  <= 7% stress difference at A's peak, and the source treats the cover as unconfined.
+
+- RW2 OPTION A — HOOPS TIED TO THE EDGE (D115/D116, 2026-10-22): opt-in `--hoop-edge` runs every
+  hoop leg out to the edge node line (the real hoop sits 11.9 mm from the face, which snaps there on
+  the uniform 30.5 grid; +96 steel struts). On A's exact model it REMOVES the 0.58% release: a flat
+  142-145 kN to 2.32% (0.887x at its top), 1.06-1.07x A from 34 mm on. D114 confirmed, D106's toe
+  reading superseded; every earlier uniform-grid RW2 plateau reads ~6-7% low for this reason. What
+  remains is the large-drift gap (0.87x at 68 mm). `board/strain_viewer.py` builds the strut-by-strut
+  strain/damage viewer (rotation as its own class).
+
+- RW2 C — CYCLIC WITH THE TOE FIX + ISO 0.02 (D117, finished 2026-10-27): the D113 cyclic plus
+  `--hoop-edge` and `--steel-iso 0.02` (acting since D112), 122.4 h, converged to ±2.32%. **146.9 kN
+  smoothed = 0.900x**, flat 0.66-2.32%; 1.08-1.11x the D113 cyclic at matched displacement and ON the
+  option-a push (0.98-1.02x), so cycling costs nothing once the corner is tied in (rotated corner
+  struts at the end 260 -> 30). Isolated as (C/opt-a)/(Sep/A), iso adds only +2% at 0.90% and
+  +2.5-3.5% from 1.37% on — the gain is the toe fix. Large-drift gap stays: 0.88x at 68 mm, ~+13%
+  needed. Dissipation 1.21x D113. iso is OUR assumption (source steel kinematic only); no failure
+  switch, so no capacity. SCORING NOTE: a cyclic `data.json` is 2.45 GB — pull `disp`/`shear` with
+  mmap + `np.fromstring`, never `json.load`; the report's matched-displacement table is still the raw
+  window (D110: it read 1.182x at 17 mm on ringing, smoothed 1.114x).
+
 Not yet: the aydin_aldemir_wall replica bond run (staged: `preflight.py --bond --explicit`, then
 `run.py --elastic --bond`, then `run.py --drift 0.0025 --bond --explicit`), and its
 cyclic/gauge/replot/compare scripts; the WSH3 cyclic run itself (staged: `cyclic.py --drift 0.0102 --gf-factor 2`, and see the
