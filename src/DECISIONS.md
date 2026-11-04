@@ -4027,3 +4027,68 @@ the cover column is tied by the hoop legs, so the grade carries only the energy 
 — that was available since the PDF entered the repo (D110). Matched-displacement tables are only
 like-for-like when both axes are the same displacement; the per-level table is the one to carry
 forward on RW2, and the digitized `backbone_x` should be labelled "flexural displacement (col. c)".
+
+### D119 — 2026-11-04 — Option B (confined boundary Gfc = 195 N/mm) finishes at 0.938× the test, the best RW2 number so far: +3 to +7% over option a from 1.0% drift on because the vertical struts HOLD their base moment (212–218 kN·m to 2.0% where option a lost 32); the D118 prediction of ≤ 3% was wrong by a factor of two — the end-snapshot proxy cannot see redistribution
+
+**Run:** `2026-11-03_225852_pushover_crushing-solved_perfect_guniform_m30.5_tb1000_hoopedge_gfcbe195_d2.3224pct`,
+launched detached 3 Nov 22:59 (D111), 2,534,620 explicit steps, 33,925 s (9.4 h), converged to 2.322% drift
+(85 mm). Option a's exact model (D116: measured inputs, hoops to the edge, top band 1000, uniform 30.5, iso 0)
+plus `--gfc-be 195` (D118 §4): the confined boundary grade's compressive fracture energy through the crack-band
+regularizer, boundary strut crushing strain 0.0246 → 0.227 at the same 0.2 f'c floor; web, peak, E, f'c untouched.
+
+**Headline (5 ms smoothed):** **153.2 kN = 0.938×** the test (option a 0.887×, C cyclic 0.900×, Aydin's own
+1.040×), at 2.01% drift, flat within 0.5% from 1.89% to 2.16%, 150.5 kN at the end. Raw maximum 165.7 kN at
+2.04% is ringing (1.081×); ascending residual 1.3 kN = 0.8% of peak. Identical to option a sample for sample
+to 0.46% drift (the toe below ε_c0), then it keeps climbing where option a goes flat.
+
+**Per protocol level (D118 convention: model at the applied displacement, test at the flexural one, col. c):**
+
+| level | applied (mm) | flexural (mm) | test tip | option a | option B | B / test | a / test | B / a |
+|---|---|---|---|---|---|---|---|---|
+| 0.75% | 24.5 | 16.2 | 126.4 | 144.0 | 144.8 | 1.145 | 1.139 | 1.005 |
+| 1.0% | 33.1 | 23.4 | 136.6 | 142.7 | 147.1 | 1.077 | 1.045 | 1.030 |
+| 1.5% | 50.6 | 39.4 | 147.5 | 142.9 | 151.1 | 1.024 | 0.968 | 1.058 |
+| 2.0% | 67.9 | 54.2 | 154.9 | 142.3 | 152.1 | 0.982 | 0.919 | 1.069 |
+| 2.5% | 85.0 | 70.6 | 163.8 | 144.8 | 150.5 | 0.919 | 0.884 | 1.040 |
+
+At matched displacement (the older convention, smoothed): B / a = 1.000 / 1.034 / 1.056 / 1.069 / 1.040 at
+17 / 34 / 51 / 68 / 85 mm; B / test env. 1.120 / 1.022 / 0.976 / 0.929 / 0.919.
+
+**Where the gain comes from — the stored base-moment split (cut at y = 15 mm, kN·m, 5 ms smoothed):**
+
+| drift | verticals a → B | diagonals a → B | rebar a → B | section M a → B | V·H a → B | P·Δ |
+|---|---|---|---|---|---|---|
+| 0.50% | 210 → 212 | 131 → 129 | 189 → 188 | 530 → 530 | 522 → 522 | 7 |
+| 0.80% | 178 → 212 | 148 → 137 | 203 → 201 | 529 → 550 | 517 → 538 | 11 |
+| 1.37% | 182 → 214 | 143 → 136 | 219 → 223 | 544 → 573 | 523 → 553 | 19 |
+| 2.00% | 178 → 218 | 139 → 137 | 231 → 233 | 548 → 589 | 520 → 560 | 28 |
+| 2.32% | 182 → 196 | 142 → 146 | 238 → 242 | 562 → 584 | 530 → 551 | 32 |
+
+The bars gain the same +49 kN·m in both runs. What differs is the verticals: option a sheds 32 kN·m by 0.8%
+and never recovers; B holds 212–218 to 2.0%, and the diagonals give back ~10 that they had taken over. So the
+section moment climbs 530 → 589 against 530 → 548, and with P·Δ identical the extra 40 kN·m is 11 kN of shear
+(7%). D118 §1's mechanism is confirmed by its removal. At the last level B's verticals finally shed to 196 and
+the shear eases to 150.5 — the toe is still the lever, and what is left at 2.5% is 8%.
+
+**Damage at the end (strain viewer, change-of-length):** B 5,268 cracked / 29 past ε_c0 / 5 rotated / 287
+bars yielded, against option a's 5,095 / 10 / 5 / 285. MORE struts pass ε_c0 under B (29 vs 10) because they
+can — a strut that holds 0.8 f'c at 0.06 strain keeps its neighbours loaded instead of unloading them. Added to
+`board/strain_viewer.py` RUNS (snapshots at the raw-peak capture, +74.6 mm, and the end).
+
+**The prediction was wrong, and why.** D118 §4 predicted ≤ 3% by rewriting option a's END snapshot under the
+new law: the compressed-side vertical force proxy moved 3.3% because only the two corner struts sat on the
+floor. Measured: +5.8% at the 2.0% level, +6.9% at 68 mm. The proxy priced the struts that had ALREADY
+localized under the old law and held everything else fixed; under the new law the toe does not localize the
+same way (29 struts share the crushing instead of 2 + 8 elastic), the whole compressed boundary carries more,
+and the diagonals hand back their share. A static rewrite of one run's end state cannot see redistribution —
+the same class of error as D92's sparse samples and D98's matrix substitution: a proxy that holds the path
+fixed under-reads anything that changes the path. Record the lesson, not the number: **predictions from
+rewritten snapshots are lower bounds when the change relieves localization.**
+
+**Limits.** Gfc = 195 N/mm is the source's confined line (−1,280 MPa/strain, Table 3) integrated over its
+229 mm gauge, a derived number, not a fit — its sensitivity is unmeasured (one bracket run would do). The
+strain still localizes into single struts (the gauge-average matches the test, D118 §2). Monotonic only; the
+cyclic twin (B + iso 0.02 on the test protocol, ~120 h) is not run, and C showed cycling costs nothing only once
+the corner is tied in (D117). No failure switch, so no capacity. Peak-vs-peak is 0.938× but the test's 163.3 is
+at its last level, where B reads 0.919×; the 1.5% and 2.0% levels are 1.02× and 0.98×. The P·Δ convention of the
+test rig (D118 §3) remains open and is worth up to 4.3% at 68 mm.

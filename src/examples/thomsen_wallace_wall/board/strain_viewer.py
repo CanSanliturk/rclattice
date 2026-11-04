@@ -29,6 +29,7 @@ OUT = pathlib.Path(__file__).parent / "out"
 TEMPLATE = pathlib.Path(__file__).parent / "strain_viewer.template.html"
 
 RUNS = [  # (key, label, run-dir glob)
+    ("optb", "option B · boundary Gfc 195 N/mm (D118)", "2026-11-03_225852_pushover*"),
     ("c2", "C · cyclic, toe fix + iso 0.02", "2026-10-22_170352_cyclic*"),
     ("hoop", "option a · hoops to the edge", "2026-10-22_002417_pushover*"),
     ("twin", "A · pushover twin", "2026-10-21_141746_pushover*"),

@@ -959,6 +959,15 @@ the thin-nonlinear-beam lattice instability, D34).
   0.0246 → 0.227); the SLOPE alone is inert (0.3%), Gfc predicted ≤ 3%. Needs `--materials measured`
   + `--comp crushing`.
 
+- RW2 OPTION B RESULT (D119, 2026-11-04): `--gfc-be 195` on option a's model, 9.4 h, converged to 2.32%:
+  **153.2 kN smoothed = 0.938×** the test (option a 0.887×, C 0.900×), per protocol level 1.08 / 1.02 /
+  0.98 / 0.92× at 1.0 / 1.5 / 2.0 / 2.5%. Identical to option a to 0.46%, then +3 to +7%: the vertical
+  struts HOLD 212–218 kN·m of base moment to 2.0% where option a lost 32 by 0.8%; bars gain the same
+  +49 in both. The D118 prediction (≤ 3%) was wrong by 2× — a rewritten END SNAPSHOT holds the path
+  fixed and cannot see redistribution (29 struts share the crushing instead of 2); treat such proxies as
+  LOWER BOUNDS when the change relieves localization. Gfc is derived (source line × gauge), not fitted;
+  sensitivity unmeasured; cyclic twin not run; no capacity.
+
 Not yet: the aydin_aldemir_wall replica bond run (staged: `preflight.py --bond --explicit`, then
 `run.py --elastic --bond`, then `run.py --drift 0.0025 --bond --explicit`), and its
 cyclic/gauge/replot/compare scripts; the WSH3 cyclic run itself (staged: `cyclic.py --drift 0.0102 --gf-factor 2`, and see the
