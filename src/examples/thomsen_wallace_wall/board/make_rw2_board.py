@@ -16,7 +16,7 @@ NOW = datetime.datetime.now()
 T0 = datetime.datetime(2026, 9, 20, 17, 44, 35)
 TEST = 163.284
 STATE = {
-    "stamp_note": 'OPTION B FINISHED 4 Nov 08:24 (9.4 h, converged to 2.32%): 153.2 kN smoothed = 0.938x the test, the best RW2 number so far, +3 to +7% over option a from 1.0% drift on. The toe holds: the verticals keep 212-218 kN.m of base moment to 2.0% where option a lost 32. The D118 prediction (at most +3%) was wrong by 2x: the end-snapshot proxy under-reads redistribution. Per protocol level (D118 axis): 1.08 / 1.02 / 0.98 / 0.92 x the test at 1.0 / 1.5 / 2.0 / 2.5%. Nothing is running.',
+    "stamp_note": 'CYCLIC B LAUNCHED 4 Nov 15:45 (detached, 2.32% target, the test protocol): C\'s model plus the boundary Gfc 195 N/mm that gave the 0.938x push. Question: does option B\'s +3 to +7% survive cycling? Expect the first three levels to match C exactly. ~120 h, finish about 9 Nov. Option B push finished 4 Nov 08:24 at 0.938x (D119).',
     "runs": [
         {"key": "uniform", "name": "uniform 30.5 mm grid", "sub": "bars snapped to the grid · grid-mode control",
          "elements": "4,961 nodes · 22,002 elements", "n": 2726277, "color": "var(--uni)",
@@ -102,7 +102,7 @@ CYC2 = {"key": "cyc2", "name": "C · cyclic with the toe fix + isotropic hardeni
 CYC2["dir"], CYC2["samples"], CYC2["n"] = console(CYC2["glob"])
 CYC2["t0"] = datetime.datetime.strptime(CYC2["dir"].name[:17], "%Y-%m-%d_%H%M%S")
 CYC2["done"] = (CYC2["dir"] / "report.md").exists()
-CYC2["alive"] = _sp.run(["pgrep", "-f", "--", "--steel-iso 0.02 --hoop-edge"], capture_output=True).returncode == 0
+CYC2["alive"] = _sp.run(["pgrep", "-f", "--", "--steel-iso 0.02 --hoop-edge --drift"], capture_output=True).returncode == 0
 
 HOOP = {"key": "hoop", "name": "option a · hoops tied to the edge (D115)",
         "sub": "A's exact model plus one change: every hoop leg runs out to the edge node line (+96 steel struts), so the corner cover is tied in at the 76 mm hoop pitch · pushed to 85.0 mm = 2.32%",
@@ -119,7 +119,15 @@ OPTB = {"key": "optb", "name": "option B · confined boundary fracture energy (D
 OPTB["dir"], OPTB["samples"], OPTB["n"] = console(OPTB["glob"])
 OPTB["t0"] = datetime.datetime.strptime(OPTB["dir"].name[:17], "%Y-%m-%d_%H%M%S")
 OPTB["done"] = (OPTB["dir"] / "report.md").exists()
-OPTB["alive"] = _sp.run(["pgrep", "-f", "--", "--gfc-be 195"], capture_output=True).returncode == 0
+OPTB["alive"] = _sp.run(["pgrep", "-f", "analysis pushover.*--gfc-be 195"], capture_output=True).returncode == 0
+CYCB = {"key": "cycb", "name": "cyclic B · C's model + the confined boundary fracture energy (D119)",
+        "sub": "C's exact model (measured inputs, hoops to the edge, iso 0.02, top band 1000, uniform 30.5) plus option B's one number: boundary G<sub>fc</sub> = 195 N/mm · the test's own 8 levels to ±2.32%, 1 cycle each · launched 4 Nov 15:45, detached",
+        "elements": "4,961 nodes · 22,406 elements", "color": "var(--cycb)", "glob": "2026-11-04_154539_cyclic*",
+        "why": "What it answers: whether option B's +3 to +7% over option a survives cycling. C showed cycling costs nothing once the corner is tied in (0.98–1.02× the option-a push); if the toe that now crushes over 29 struts instead of 2 also holds under reversal, the cyclic should sit on the option B push, 0.93–0.94× at the top levels. Identical to C until the toe passes ε<sub>c0</sub> (~0.46%), so the first three levels should match C exactly."}
+CYCB["dir"], CYCB["samples"], CYCB["n"] = console(CYCB["glob"])
+CYCB["t0"] = datetime.datetime.strptime(CYCB["dir"].name[:17], "%Y-%m-%d_%H%M%S")
+CYCB["done"] = (CYCB["dir"] / "report.md").exists()
+CYCB["alive"] = _sp.run(["pgrep", "-f", "--", "--hoop-edge --gfc-be 195 --drift"], capture_output=True).returncode == 0
 TWIN["why"] = ("What it answers: the cyclic has no same-input pushover, so cycling's own effect is unknown (D99), "
                "and so is what the measured materials did against the nominal pushovers.")
 
@@ -565,6 +573,7 @@ LEGEND_CYC = (
     '<div class="legend">'
     + f'<span>{sw("run","var(--ink)")}<span><b>pushover twin</b> — same model, monotonic, {TWIN_STATE}</span></span>'
     + f'<span>{sw("run","var(--hoop)")}<span><b>option a</b> — twin + hoops tied to the edge, {HOOP_STATE}</span></span>'
+    + f'<span>{sw("run","var(--cycb)")}<span><b>cyclic B</b> — C + boundary G<sub>fc</sub> 195, {run_state(CYCB)}, raw 50k-step console samples</span></span>'
     + f'<span>{sw("run","var(--c2)")}<span><b>C</b> — cyclic, toe fix + iso 0.02, {run_state(CYC2)}, raw 50k-step console samples</span></span>'
     + f'<span>{sw("run","var(--cyc)")}<span><b>model loops</b> — the finished crushing cyclic, measured inputs to ±2.32%, raw 50k-step console samples</span></span>'
     + CLOUD_LEG + '</div>')
@@ -579,17 +588,17 @@ html = f'''<title>RW2 Run Board</title>
   --ground:#EEF1F3; --surface:#FFFFFF; --sunken:#E3E8EC; --ink:#171B20; --muted:#5A6470;
   --faint:#87919C; --line:#D5DBE1; --line-strong:#B9C2CB;
   --test:#A63D2F; --test-soft:#A63D2F1A; --gra:#1E5A86; --uni:#2E7D5B; --aydin:#7A6AA6;
-  --run:#B27A19; --run-soft:#B27A191C; --cyc:#0E7490; --b15:#B8457A; --hoop:#7C3AED; --c2:#C026D3; --optb:#B45309; --ok:#1F6E4A; --ok-soft:#1F6E4A18; --warn:#A63D2F;
+  --run:#B27A19; --run-soft:#B27A191C; --cyc:#0E7490; --b15:#B8457A; --hoop:#7C3AED; --c2:#C026D3; --optb:#B45309; --cycb:#0F766E; --ok:#1F6E4A; --ok-soft:#1F6E4A18; --warn:#A63D2F;
   --display:"Archivo",-apple-system,BlinkMacSystemFont,sans-serif; --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }}
 @media (prefers-color-scheme:dark){{ :root:not([data-theme="light"]){{
   --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
   --line:#2A333C; --line-strong:#3D4854; --test:#D9705C; --test-soft:#D9705C22; --gra:#6FA8D6; --uni:#63B58E; --aydin:#B0A3D6;
-  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; }} }}
+  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#2DD4BF; }} }}
 :root[data-theme="dark"]{{
   --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
   --line:#2A333C; --line-strong:#3D4854; --test:#D9705C; --test-soft:#D9705C22; --gra:#6FA8D6; --uni:#63B58E; --aydin:#B0A3D6;
-  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; }}
+  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#2DD4BF; }}
 *{{box-sizing:border-box}}
 body{{background:var(--ground); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; margin:0}}
 .wrap{{max-width:700px; margin:0 auto; padding:26px 18px 56px; display:flex; flex-direction:column; gap:28px}}
@@ -644,10 +653,11 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
 
   <section class="sect">
     <h2>Running now</h2>
+    {cyc_block(CYCB) if not CYCB["done"] else ''}
     {cyc_block(CYC2) if not CYC2["done"] else ''}
     {cyc_block(CYC) if CYC["alive"] and not CYC["done"] else ''}
     {''.join(twin_block(r) for r in (OPTB, HOOP, TWIN) if not r['done'])}
-    {'' if not all(r['done'] for r in (OPTB, HOOP, TWIN, CYC2)) else '<div class="gates"><div class="gate"><div><div class="t">Nothing is running</div><div class="d">option B finished 4 Nov 08:24 · the next run awaits your go</div></div><span class="chip todo">idle</span></div></div>'}
+    {'' if not all(r['done'] for r in (CYCB, OPTB, HOOP, TWIN, CYC2)) else '<div class="gates"><div class="gate"><div><div class="t">Nothing is running</div><div class="d">option B finished 4 Nov 08:24 · the next run awaits your go</div></div><span class="chip todo">idle</span></div></div>'}
     <div class="tiles">
       <div class="tile"><span class="k">option B · finished 4 Nov</span><span class="v">{OPTB_FIN['peak']/TEST:.3f} ×</span><span class="s">{OPTB_FIN['peak']:.1f} kN at 2.0% · boundary G<sub>fc</sub> 195 · per level 1.08 / 1.02 / 0.98 / 0.92 at 1.0 / 1.5 / 2.0 / 2.5% (option a: 0.887 ×)</span></div>
       <div class="tile"><span class="k">C · cyclic · finished 27 Oct</span><span class="v">{CYC2_FIN['peak']/TEST:.3f} ×</span><span class="s">{CYC2_FIN['peak']:.1f} kN, flat 0.66–2.32% · toe fix + iso 0.02 (Sep cyclic: {CYC_FIN['peak']/TEST:.3f} ×)</span></div>
@@ -750,6 +760,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
       <div class="step"><span class="n">stage 4</span><span class="w">Cyclic, measured inputs<small>coupon f<sub>y</sub> 434/448, kinematic b 0.02, confined boundary f'c 47.6, the test's own 8 levels to ±2.32% · 0.857 ×, 123.7 h (D113). Replaced the b 0.015 / invented-ladder plan; --steel-iso was inert (D112)</small></span><span class="chip ok"><i></i>done</span></div>
       <div class="step"><span class="n">next · A</span><span class="w">Monotonic twin of the cyclic<small>143.5 kN = 0.879 × at 0.58%, 1.026 × the cyclic peak; cycling costs ~2% from 34 mm on; same step-down drift as the nominal runs · 9.2 h</small></span>{TWIN_CHIP}</div>
       <div class="step"><span class="n">option B</span><span class="w">Confined boundary fracture energy (D118)<small>REDEFINED 3 Nov: the slope form (0.0245 → 0.033 at residual) was shown inert on option a's end snapshot — one strut of 1,995 sits in the window a slope changes, the two corner struts carrying the toe's −32 kN·m are at strains of 0.06, on the floor under both laws. Instead the boundary grade gets its own compressive fracture energy through the crack-band regularizer: --gfc-be 195 N/mm (the source's −1,280 line over its 229 mm gauge), crushing strain 0.0246 → 0.227, same 0.2 f'c floor. Predicted ≤ 3% on the plateau. RESULT (4 Nov, 9.4 h): 153.2 kN = 0.938 ×, +3 to +7% over option a from 1.0% on, the verticals hold their moment to 2.0% — prediction wrong by 2× (D119)</small></span>{OPTB_CHIP}</div>
+      <div class="step"><span class="n">cyclic B</span><span class="w">Cyclic twin of option B<small>C's model plus --gfc-be 195: does the +3 to +7% hold under the test's own reversals? Launched 4 Nov 15:45 at 2.32%, about 120 h. Scored per protocol level when it finishes (D118 axis)</small></span>{run_chip(CYCB)}</div>
       <div class="step"><span class="n">C</span><span class="w">Cyclic with the toe fix + isotropic hardening<small>the September cyclic plus hoops to the edge (D115) and iso a1 = a3 = 0.02 now applied (D112 fix); the test's 8 levels to ±2.32%, 122.4 h. Result: 146.9 kN = 0.900 ×, 1.08–1.11 × the September cyclic at matched displacement, on top of the option a push; iso alone adds 2–3.5% from 0.9% drift; 0.88 × the test at 68 mm remains (D117) · iso is our assumption: the source steel is kinematic only</small></span>{run_chip(CYC2)}</div>
       <div class="step"><span class="n">option a</span><span class="w">Hoops tied to the edge (D115)<small>A's model with every hoop leg run out to the edge node line, so the corner cover is tied in at the 76 mm hoop pitch; pushed to 2.32%, ~9.5 h. Result: the release is gone, a flat 142–145 kN plateau to 2.32%, +6–7% over A at 34–68 mm — D114 confirmed (D116)</small></span>{HOOP_CHIP}</div>
       <div class="step"><span class="n">fix</span><span class="w">Smoothed matched-displacement tables<small>D110: feed the comparison the 5 ms series, then rescore every RW2 run · no FE run</small></span><span class="chip todo">proposed</span></div>
@@ -793,7 +804,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
 (function(){{
   var R={json.dumps(REF)}, TEST={TEST};
   var PUSH={json.dumps([{ "c": r["color"], "pts": [[s[1], s[2]] for s in r["samples"]] } for r in (uni, gra, LIN, HARD, TWIN, HOOP, OPTB)])};
-  var CYCR={json.dumps([{ "c": CYC["color"], "pts": [[s[1], s[2]] for s in CYC["samples"]] }, { "c": TWIN["color"], "pts": [[s[1], s[2]] for s in TWIN["samples"]] }, { "c": HOOP["color"], "pts": [[s[1], s[2]] for s in HOOP["samples"]] }, { "c": CYC2["color"], "pts": [[s[1], s[2]] for s in CYC2["samples"]] }])}, CYC_LIVE={'true' if CYC['alive'] and not CYC['done'] else 'false'};
+  var CYCR={json.dumps([{ "c": CYC["color"], "pts": [[s[1], s[2]] for s in CYC["samples"]] }, { "c": TWIN["color"], "pts": [[s[1], s[2]] for s in TWIN["samples"]] }, { "c": HOOP["color"], "pts": [[s[1], s[2]] for s in HOOP["samples"]] }, { "c": CYC2["color"], "pts": [[s[1], s[2]] for s in CYC2["samples"]] }, { "c": CYCB["color"], "pts": [[s[1], s[2]] for s in CYCB["samples"]] }])}, CYC_LIVE={'true' if CYC['alive'] and not CYC['done'] else 'false'};
   function css(v){{return getComputedStyle(document.documentElement).getPropertyValue(v.slice(4,-1)).trim();}}
   function draw(id,xlim,ylim,runs,o){{ o=o||{{}};
     var c=document.getElementById(id); if(!c) return; var W=c.clientWidth||660,Hh=c.clientHeight||300;

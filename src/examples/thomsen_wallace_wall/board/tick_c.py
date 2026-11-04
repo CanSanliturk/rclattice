@@ -1,6 +1,6 @@
 """One status tick for the running C cyclic: regenerate the board, print the progress line for the docs.
 
-    uv run python examples/thomsen_wallace_wall/board/tick_c.py
+    uv run python examples/thomsen_wallace_wall/board/tick_c.py [run-dir glob]   # default: C; cyclic B = "2026-11-04_154539_cyclic*"
 """
 import datetime
 import pathlib
@@ -10,7 +10,7 @@ import sys
 
 B = pathlib.Path(__file__).parent
 STUDY = B.parents[1] / "output" / "thomsen_wallace_wall" / "study"
-RUN = sorted(STUDY.glob("2026-10-22_170352_cyclic*"))[-1]
+RUN = sorted(STUDY.glob(sys.argv[1] if len(sys.argv) > 1 else "2026-10-22_170352_cyclic*"))[-1]
 LEVELS = (0.083, 0.202, 0.437, 0.665, 0.900, 1.372, 1.836, 2.322)   # % drift, the test's own
 TEST = 163.284
 SAMPLE = re.compile(r"step\s+([\d,]+)/([\d,]+)\s+drift\s+([+-][\d.]+)%\s+shear\s+([+-][\d.]+) kN\s+\[\s*(\d+)s\]")
