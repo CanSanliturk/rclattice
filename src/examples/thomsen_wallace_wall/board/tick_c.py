@@ -43,5 +43,13 @@ line = (f"**Progress:** {i / n * 100:.1f}% · step {i / 1e6:.2f} M of {n / 1e6:.
         + (f" and {neg[3]:+.1f} kN ({abs(neg[3]) / TEST:.3f}×)" if neg[3] < 0 else ", no negative half-cycle yet")
         + ", raw samples.")
 print(line)
+# running vs best-so-far vs experiment, per protocol level (D118 axis) — the same table the board shows
+import importlib.util, json
+spec = importlib.util.spec_from_file_location("mk", B / "make_rw2_board.py")
+try:
+    tick = json.loads((B / "out" / "rw2_vsbest.json").read_text())
+    print("VSBEST|" + tick["markdown"])
+except Exception as e:  # noqa: BLE001
+    print("VSBEST|(unavailable: %s)" % e)
 print(f"SHORT|step {i / 1e6:.2f} M of {n / 1e6:.1f} M ({i / n * 100:.1f}%), at {d:+.3f}% drift, finish ~{eta_lo:%a %d %b %H:%M}–{eta_hi:%H:%M}"
       + (" | DONE" if done else ""))

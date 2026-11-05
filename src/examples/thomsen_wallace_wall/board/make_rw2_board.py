@@ -212,6 +212,103 @@ def tips(samples):
             out.append(samples[k])
     return out
 
+# --- running vs best-so-far vs experiment, PER PROTOCOL LEVEL (D118 axis) -----------------------
+# label, applied drive (mean of +/- peaks, mm), flexural column (c) +/- mm, test tip +/- kN (envelope
+# at column (c)). The model's u is the APPLIED displacement, the record's is the FLEXURAL one, so the
+# comparison is made per level, never at matched displacement (D118). Levels 0.1 / 0.25% are below the
+# record's resolution and are not scored.
+LEVELS_D118 = [("0.5%", 16.00, 9.9, 10.6, 112.1, 96.4), ("0.75%", 24.35, 16.2, 17.1, 126.4, 134.1),
+               ("1.0%", 32.95, 23.4, 24.5, 136.6, 139.0), ("1.5%", 50.20, 39.4, 39.8, 147.5, 147.6),
+               ("2.0%", 67.20, 54.2, 54.6, 154.9, 153.9), ("2.5%", 85.00, 70.6, 70.5, 163.8, 162.2)]
+
+def level_tips(samples):
+    """{level label: [+tip kN, -tip kN]} from the raw 50k-step console samples of a CYCLIC run: each
+    sampled reversal is assigned to the nearest protocol level (within the sampling tolerance)."""
+    out = {}
+    for s_ in tips(samples):
+        d_mm = s_[1] * H_MM / 100
+        lab, a = min(LEVELS_D118, key=lambda L: abs(abs(d_mm) - L[1]))[:2]
+        if abs(abs(d_mm) - a) > 0.08 * a + 1.8:
+            continue
+        k = 0 if s_[1] > 0 else 1
+        cur = out.setdefault(lab, [None, None])
+        if cur[k] is None or abs(s_[2]) > abs(cur[k]):
+            cur[k] = s_[2]
+    return out
+
+def level_push(samples):
+    """{level label: [+V kN, None]} for a PUSHOVER run: the sample nearest the level's applied drive."""
+    out = {}
+    for lab, a, *_ in LEVELS_D118:
+        near = [s_ for s_ in samples if abs(s_[1] * H_MM / 100 - a) <= 1.8]
+        if near:
+            out[lab] = [max(s_[2] for s_ in near), None]
+    return out
+
+def vs_best_block(run, best, kind):
+    """The RUNNING analysis vs our BEST finished run of the same kind vs the EXPERIMENT, per level."""
+    get = level_tips if kind == "cyclic" else level_push
+    cur, ref = get(run["samples"]), get(best["samples"])
+    fmt = lambda v: "—" if v is None else f"{v:+.1f}"
+    mag = lambda pair: None if not pair or all(v is None for v in pair) else sum(abs(v) for v in pair if v is not None) / sum(1 for v in pair if v is not None)
+    rows, pts = [], []
+    for lab, a, fc_p, fc_m, t_p, t_m in LEVELS_D118:
+        c, b = cur.get(lab, [None, None]), ref.get(lab, [None, None])
+        tm = (t_p + t_m) / 2 if kind == "cyclic" else t_p
+        cm, bm = mag(c), mag(b)
+        pts.append((lab, tm, bm, cm))
+        rc = f"{cm / bm:.3f}" if cm and bm else "—"; rt = f"{cm / tm:.3f}" if cm else "—"; bt = f"{bm / tm:.3f}" if bm else "—"
+        tcell = f"{t_p:.1f} / −{t_m:.1f}" if kind == "cyclic" else f"{t_p:.1f}"
+        bcell = f"{fmt(b[0])} / {fmt(b[1])}" if kind == "cyclic" else fmt(b[0])
+        ccell = f"{fmt(c[0])} / {fmt(c[1])}" if kind == "cyclic" else fmt(c[0])
+        cls = "" if cm else " class='dim'"
+        rows.append(f"<tr{cls}><td>{lab}<br><small>{a:.1f} mm applied · {fc_p:.1f} mm flexural</small></td><td>{tcell}</td>"
+                    f"<td>{bcell}<br><small>{bt}× test</small></td><td><b>{ccell}</b></td><td>{rc}</td><td>{rt}</td></tr>")
+    # inline SVG of the three envelopes vs level (mean of |+| and |-|), theme tokens for colour
+    W, Hh, L, T, R, B = 420, 190, 40, 16, 12, 30
+    labs = [p[0] for p in pts]; X = lambda i: L + i * (W - L - R) / (len(labs) - 1)
+    ymin, ymax = 80, 180; Y = lambda v: T + (ymax - v) / (ymax - ymin) * (Hh - T - B)
+    grid = "".join(f"<line x1='{L}' y1='{Y(v):.1f}' x2='{W-R}' y2='{Y(v):.1f}' stroke='currentColor' opacity='.12'/>"
+                   f"<text x='{L-4}' y='{Y(v)+3:.1f}' text-anchor='end' font-size='9' fill='currentColor' opacity='.6'>{v}</text>" for v in range(ymin, ymax + 1, 20))
+    xl = "".join(f"<text x='{X(i):.1f}' y='{Hh-B+13}' text-anchor='middle' font-size='9' fill='currentColor' opacity='.7'>{lab}</text>" for i, lab in enumerate(labs))
+    def series(idx, col, w, dash=""):
+        p_ = [(X(i), Y(pt[idx])) for i, pt in enumerate(pts) if pt[idx]]
+        if not p_: return ""
+        path = " ".join(f"{x:.1f},{y:.1f}" for x, y in p_)
+        dots = "".join(f"<circle cx='{x:.1f}' cy='{y:.1f}' r='3' fill='{col}'/>" for x, y in p_)
+        return f"<polyline points='{path}' fill='none' stroke='{col}' stroke-width='{w}' {dash}/>{dots}"
+    svg = (f"<svg viewBox='0 0 {W} {Hh}' style='width:100%;max-width:560px;display:block'>{grid}{xl}"
+           + series(1, "var(--test)", 1.6, "stroke-dasharray='5 4'") + series(2, best["color"], 2) + series(3, run["color"], 2.6)
+           + f"<text x='{L+6}' y='{T+10}' font-size='10' fill='currentColor' opacity='.8'>kN at each protocol level (mean of |+| and |−| tips)</text></svg>")
+    reached = [p[0] for p in pts if p[3]]
+    md_rows = []
+    for (lab, a, fc_p, fc_m, t_p, t_m), (_, tm, bm, cm) in zip(LEVELS_D118, pts):
+        c, b = cur.get(lab, [None, None]), ref.get(lab, [None, None])
+        f2 = lambda v: "—" if v is None else f"{v:+.1f}".replace("-", "−")
+        md_rows.append(f"| {lab} | {t_p:.1f} / −{t_m:.1f} | {f2(b[0])} / {f2(b[1])} ({bm/tm:.2f}× test) | {f2(c[0])} / {f2(c[1])} | "
+                       f"{(f'{cm/bm:.3f}' if cm and bm else '—')} | {(f'{cm/tm:.3f}' if cm else '—')} |")
+    md = ("| level | test + / − (kN) | " + best["name"].split(" · ")[0] + ", best so far + / − | " + run["name"].split(" · ")[0]
+          + ", running + / − | running / best | running / test |\n|---|---|---|---|---|---|\n" + "\n".join(md_rows))
+    (OUT / "rw2_vsbest.json").write_text(json.dumps({"markdown": md, "reached": reached,
+        "levels": {p[0]: {"test": p[1], "best": p[2], "running": p[3]} for p in pts}}))
+    verdict = ("No scored level reached yet (the first scored level is 0.5%)." if not reached else
+               f"Through the {reached[-1]} level the running run reads " + ", ".join(f"{p[3]/p[2]:.3f}×" for p in pts if p[3] and p[2]) +
+               f" the best finished run and " + ", ".join(f"{p[3]/p[1]:.3f}×" for p in pts if p[3]) + " the test.")
+    return f'''
+    <article class="run" style="--c:{run['color']}">
+      <header class="run-h"><div><div class="run-name">running vs our best {kind} so far vs the experiment</div>
+        <div class="run-sub">per protocol level (D118): the model at its APPLIED drive, the record read at the FLEXURAL displacement of the same level (Orakcal &amp; Wallace Table 1 col. c). Model values are raw 50k-step console samples for both runs (same sampling, same ringing); the finished run's 5 ms smoothed tips sit 1–3% lower.</div></div></header>
+      {svg}
+      <div class="legend">
+        <span>{sw("dash","var(--test)")}<span><b>experiment</b> — envelope tip at column (c)</span></span>
+        <span>{sw("run",best["color"])}<span><b>{best["name"].split(" · ")[0]}</b> — best finished {kind}</span></span>
+        <span>{sw("run",run["color"])}<span><b>{run["name"].split(" · ")[0]}</b> — running</span></span>
+      </div>
+      <div class="scroll"><table><thead><tr><th>level</th><th>test + / − (kN)</th><th>best so far + / −</th><th>running + / −</th><th>running / best</th><th>running / test</th></tr></thead>
+      <tbody>{"".join(rows)}</tbody></table></div>
+      <p>{verdict} Rows in grey are not reached yet.</p>
+    </article>'''
+
 def finished_block(r, f):
     cmp_rows = "".join(f"<tr><td>{c['at_mm']:.1f} mm · {c['at_mm']/36.6:.2f}%</td><td>{c['model_kN']:.1f}</td>"
                        f"<td>{(c.get('test_envelope_kN') or float('nan')):.1f}</td><td>{(c.get('model_over_test') or float('nan')):.3f}</td></tr>"
@@ -654,6 +751,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
   <section class="sect">
     <h2>Running now</h2>
     {cyc_block(CYCB) if not CYCB["done"] else ''}
+    {vs_best_block(CYCB, CYC2, "cyclic") if not CYCB["done"] else ''}
     {cyc_block(CYC2) if not CYC2["done"] else ''}
     {cyc_block(CYC) if CYC["alive"] and not CYC["done"] else ''}
     {''.join(twin_block(r) for r in (OPTB, HOOP, TWIN) if not r['done'])}
