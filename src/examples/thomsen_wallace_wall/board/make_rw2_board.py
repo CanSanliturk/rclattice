@@ -417,6 +417,26 @@ def cyc_block(r):
       {tip_tbl}
     </article>'''
 
+def live_loops_block(run, best):
+    """The RUNNING run's whole force-deformation record so far, alone: every raw 50k-step sample as loops,
+    the best finished run of the same kind faint behind it, the digitized test loops as the grey cloud,
+    and a ring on the current position. The comparison chart further down stacks five runs on one
+    canvas, where a running run is buried; this one is the running run's own graph."""
+    if not run["samples"]:
+        return ""
+    i, d, v, t = run["samples"][-1]
+    return f'''
+    <article class="run" style="--c:{run['color']}">
+      <header class="run-h"><div><div class="run-name">the running run's loops so far</div>
+        <div class="run-sub">every raw 50k-step console sample of {run["name"].split(" · ")[0]} to now ({d:+.3f}% drift, {v:+.1f} kN, ringed), both quadrants, over the best finished cyclic (faint) and the digitized test loops (grey). Raw samples, so tips can ring 1–3% high.</div></div></header>
+      <canvas id="cLive" style="height:340px" aria-label="The running cyclic's loops so far over the best finished cyclic and the test loops"></canvas>
+      <div class="legend">
+        <span>{sw("run",run["color"])}<span><b>{run["name"].split(" · ")[0]}</b> — running, ring = current position</span></span>
+        <span>{sw("run",best["color"])}<span><b>{best["name"].split(" · ")[0]}</b> — best finished cyclic, faint</span></span>
+        <span>{sw("cloud","var(--faint)")}<span><b>test loops</b> — the digitized Fig. 9(b) cyclic record</span></span>
+      </div>
+    </article>'''
+
 def run_state(r):
     return "finished" if r["done"] else "running" if r["alive"] else "stopped"
 
@@ -685,17 +705,17 @@ html = f'''<title>RW2 Run Board</title>
   --ground:#EEF1F3; --surface:#FFFFFF; --sunken:#E3E8EC; --ink:#171B20; --muted:#5A6470;
   --faint:#87919C; --line:#D5DBE1; --line-strong:#B9C2CB;
   --test:#A63D2F; --test-soft:#A63D2F1A; --gra:#1E5A86; --uni:#2E7D5B; --aydin:#7A6AA6;
-  --run:#B27A19; --run-soft:#B27A191C; --cyc:#0E7490; --b15:#B8457A; --hoop:#7C3AED; --c2:#C026D3; --optb:#B45309; --cycb:#0F766E; --ok:#1F6E4A; --ok-soft:#1F6E4A18; --warn:#A63D2F;
+  --run:#B27A19; --run-soft:#B27A191C; --cyc:#0E7490; --b15:#B8457A; --hoop:#7C3AED; --c2:#C026D3; --optb:#B45309; --cycb:#15803D; --ok:#1F6E4A; --ok-soft:#1F6E4A18; --warn:#A63D2F;
   --display:"Archivo",-apple-system,BlinkMacSystemFont,sans-serif; --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }}
 @media (prefers-color-scheme:dark){{ :root:not([data-theme="light"]){{
   --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
   --line:#2A333C; --line-strong:#3D4854; --test:#D9705C; --test-soft:#D9705C22; --gra:#6FA8D6; --uni:#63B58E; --aydin:#B0A3D6;
-  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#2DD4BF; }} }}
+  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#4ADE80; }} }}
 :root[data-theme="dark"]{{
   --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
   --line:#2A333C; --line-strong:#3D4854; --test:#D9705C; --test-soft:#D9705C22; --gra:#6FA8D6; --uni:#63B58E; --aydin:#B0A3D6;
-  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#2DD4BF; }}
+  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#4ADE80; }}
 *{{box-sizing:border-box}}
 body{{background:var(--ground); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; margin:0}}
 .wrap{{max-width:700px; margin:0 auto; padding:26px 18px 56px; display:flex; flex-direction:column; gap:28px}}
@@ -751,6 +771,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
   <section class="sect">
     <h2>Running now</h2>
     {cyc_block(CYCB) if not CYCB["done"] else ''}
+    {live_loops_block(CYCB, CYC2) if not CYCB["done"] else ''}
     {vs_best_block(CYCB, CYC2, "cyclic") if not CYCB["done"] else ''}
     {cyc_block(CYC2) if not CYC2["done"] else ''}
     {cyc_block(CYC) if CYC["alive"] and not CYC["done"] else ''}
@@ -902,7 +923,8 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
 (function(){{
   var R={json.dumps(REF)}, TEST={TEST};
   var PUSH={json.dumps([{ "c": r["color"], "pts": [[s[1], s[2]] for s in r["samples"]] } for r in (uni, gra, LIN, HARD, TWIN, HOOP, OPTB)])};
-  var CYCR={json.dumps([{ "c": CYC["color"], "pts": [[s[1], s[2]] for s in CYC["samples"]] }, { "c": TWIN["color"], "pts": [[s[1], s[2]] for s in TWIN["samples"]] }, { "c": HOOP["color"], "pts": [[s[1], s[2]] for s in HOOP["samples"]] }, { "c": CYC2["color"], "pts": [[s[1], s[2]] for s in CYC2["samples"]] }, { "c": CYCB["color"], "pts": [[s[1], s[2]] for s in CYCB["samples"]] }])}, CYC_LIVE={'true' if CYC['alive'] and not CYC['done'] else 'false'};
+  var CYCR={json.dumps([{ "c": CYC["color"], "pts": [[s[1], s[2]] for s in CYC["samples"]] }, { "c": TWIN["color"], "pts": [[s[1], s[2]] for s in TWIN["samples"]] }, { "c": HOOP["color"], "pts": [[s[1], s[2]] for s in HOOP["samples"]] }, { "c": CYC2["color"], "pts": [[s[1], s[2]] for s in CYC2["samples"]] }, { "c": CYCB["color"], "pts": [[s[1], s[2]] for s in CYCB["samples"]], "live": CYCB["alive"] and not CYCB["done"] }])};
+  var LIVE={json.dumps([{ "c": CYC2["color"], "pts": [[s[1], s[2]] for s in CYC2["samples"]], "a": 0.32 }, { "c": CYCB["color"], "pts": [[s[1], s[2]] for s in CYCB["samples"]], "live": CYCB["alive"] and not CYCB["done"] }])};
   function css(v){{return getComputedStyle(document.documentElement).getPropertyValue(v.slice(4,-1)).trim();}}
   function draw(id,xlim,ylim,runs,o){{ o=o||{{}};
     var c=document.getElementById(id); if(!c) return; var W=c.clientWidth||660,Hh=c.clientHeight||300;
@@ -918,11 +940,11 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
       g.strokeStyle=test; g.lineWidth=1.2; g.setLineDash([1,3]); g.beginPath(); g.moveTo(L,Y(TEST)); g.lineTo(W-Rr,Y(TEST)); g.stroke(); g.setLineDash([]);
       g.fillStyle=test; g.font='10px IBM Plex Mono, monospace'; g.fillText('measured 163.3 kN',W-Rr-104,Y(TEST)-4); }}
     if(o.axes0){{ g.strokeStyle=line; g.lineWidth=1.4; g.beginPath(); g.moveTo(X(0),T); g.lineTo(X(0),Hh-B); g.moveTo(L,Y(0)); g.lineTo(W-Rr,Y(0)); g.stroke(); }}
-    runs.forEach(function(r){{ var col=css(r.c); poly(r.pts,col,o.lw||2.2); g.fillStyle=col; var rad=o.dot||3.2; r.pts.forEach(function(p){{ if(p[0]>=xlim[0]&&p[0]<=xlim[1]){{ g.beginPath(); g.arc(X(p[0]),Y(Math.max(ylim[0],Math.min(ylim[1],p[1]))),rad,0,6.3); g.fill(); }} }});
-      if(o.last&&r.pts.length){{ var q=r.pts[r.pts.length-1]; g.strokeStyle=col; g.lineWidth=2; g.beginPath(); g.arc(X(q[0]),Y(q[1]),6,0,6.3); g.stroke(); }} }});
+    runs.forEach(function(r){{ var col=css(r.c); g.globalAlpha=r.a||1; poly(r.pts,col,r.w||o.lw||2.2); g.fillStyle=col; var rad=r.d||o.dot||3.2; r.pts.forEach(function(p){{ if(p[0]>=xlim[0]&&p[0]<=xlim[1]){{ g.beginPath(); g.arc(X(p[0]),Y(Math.max(ylim[0],Math.min(ylim[1],p[1]))),rad,0,6.3); g.fill(); }} }}); g.globalAlpha=1;
+      if(r.live&&r.pts.length){{ var q=r.pts[r.pts.length-1]; g.strokeStyle=col; g.lineWidth=2.4; g.beginPath(); g.arc(X(q[0]),Y(q[1]),7,0,6.3); g.stroke(); }} }});
     g.fillStyle=ink; g.font='11px IBM Plex Sans, sans-serif'; g.fillText('base shear (kN)  vs  drift (%) = top displacement / 3660 mm', L+6, T+12);
   }}
-  function all(){{ draw('cPush',[0,2.1],[0,180],PUSH,{{refs:true,ys:30,dot:2.2}}); draw('cCyc',[-2.5,2.5],[-200,200],CYCR,{{axes0:true,lw:1.6,dot:1.8,last:CYC_LIVE}}); }}
+  function all(){{ draw('cPush',[0,2.1],[0,180],PUSH,{{refs:true,ys:30,dot:2.2}}); draw('cCyc',[-2.5,2.5],[-200,200],CYCR,{{axes0:true,lw:1.6,dot:1.8}}); draw('cLive',[-2.5,2.5],[-200,200],LIVE,{{axes0:true,lw:2.2,dot:2.4}}); }}
   all(); window.addEventListener('resize',all);
   if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',all);
 }})();
