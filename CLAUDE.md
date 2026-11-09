@@ -968,6 +968,14 @@ the thin-nonlinear-beam lattice instability, D34).
   LOWER BOUNDS when the change relieves localization. Gfc is derived (source line × gauge), not fitted;
   sensitivity unmeasured; cyclic twin not run; no capacity.
 
+- RW2 CYCLIC B (D120, finished 2026-11-09): C's cyclic model + `--gfc-be 195`, the test's 8 levels to ±2.32%,
+  119.7 h, converged. **154.8 kN smoothed = 0.948×** the test, the best RW2 number, still climbing at the last
+  tip. Option B's gain SURVIVES cycling: equal to C through the 1.0% level, +3% at 1.5%, +5% at 2.0/2.5%, the
+  tips on the option B push (0.99–1.02×). Per protocol level 1.06 / 1.01 / 0.98 / 0.94× at 1.0 / 1.5 / 2.0 /
+  2.5% (C 0.90 at 2.5%). Dissipation 0.994× C on the same cycle definition: strength, not loop width. Smoothed
+  matched-displacement 1.010 / 0.961 / 0.927 at 34/51/68 mm (the report's raw window reads high, D110).
+  `board/strain_viewer.py` reads the snapshots by mmap. Gfc sensitivity unmeasured; no capacity.
+
 Not yet: the aydin_aldemir_wall replica bond run (staged: `preflight.py --bond --explicit`, then
 `run.py --elastic --bond`, then `run.py --drift 0.0025 --bond --explicit`), and its
 cyclic/gauge/replot/compare scripts; the WSH3 cyclic run itself (staged: `cyclic.py --drift 0.0102 --gf-factor 2`, and see the

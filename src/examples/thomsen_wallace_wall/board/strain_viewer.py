@@ -29,6 +29,7 @@ OUT = pathlib.Path(__file__).parent / "out"
 TEMPLATE = pathlib.Path(__file__).parent / "strain_viewer.template.html"
 
 RUNS = [  # (key, label, run-dir glob)
+    ("cycb", "cyclic B · C + boundary Gfc 195 N/mm (D120)", "2026-11-04_154539_cyclic*"),
     ("optb", "option B · boundary Gfc 195 N/mm (D118)", "2026-11-03_225852_pushover*"),
     ("c2", "C · cyclic, toe fix + iso 0.02", "2026-10-22_170352_cyclic*"),
     ("hoop", "option a · hoops to the edge", "2026-10-22_002417_pushover*"),
@@ -41,6 +42,22 @@ H = 3660.0
 
 def b64(a: np.ndarray) -> str:
     return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
+
+
+def snapshots(path: pathlib.Path) -> dict:
+    """`disps_peak` / `disps_final` only, read by memory map: a cyclic data.json is 2.45 GB and
+    json.load of the whole file needs many times that in memory."""
+    import mmap
+    out = {}
+    with open(path, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as m:
+        for key in ("disps_peak", "disps_final"):
+            i = m.find(b'\n  "' + key.encode() + b'": {')
+            if i < 0:
+                continue
+            a = m.find(b"{", i)
+            b = m.find(b"\n  }", a) + 4  # top-level keys sit at two-space indent (json indent=2)
+            out[key] = json.loads(m[a:b])
+    return out
 
 
 def build(run: pathlib.Path):
@@ -84,7 +101,7 @@ def main() -> None:
 
     snaps = []
     for key, label, run in found:
-        d = json.load(open(run / "data.json"))
+        d = snapshots(run / "data.json")
         present = np.zeros(len(E), np.uint8)
         for e in models_[key].elements:
             if len(e.nodes) == 2:

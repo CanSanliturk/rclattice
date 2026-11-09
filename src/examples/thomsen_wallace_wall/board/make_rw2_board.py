@@ -16,7 +16,7 @@ NOW = datetime.datetime.now()
 T0 = datetime.datetime(2026, 9, 20, 17, 44, 35)
 TEST = 163.284
 STATE = {
-    "stamp_note": 'CYCLIC B LAUNCHED 4 Nov 15:45 (detached, 2.32% target, the test protocol): C\'s model plus the boundary Gfc 195 N/mm that gave the 0.938x push. Question: does option B\'s +3 to +7% survive cycling? Expect the first three levels to match C exactly. ~120 h, finish about 9 Nov. Option B push finished 4 Nov 08:24 at 0.938x (D119).',
+    "stamp_note": 'CYCLIC B FINISHED 9 Nov (119.7 h, converged to ±2.32%): 154.8 kN smoothed = 0.948x the test, the best RW2 number. Option B\'s gain survives cycling: equal to C through the 1.0% level, then +3% at 1.5% and +5% at 2.0 and 2.5%; per level 1.06 / 1.01 / 0.98 / 0.94 at 1.0 / 1.5 / 2.0 / 2.5% (D120). Nothing is running.',
     "runs": [
         {"key": "uniform", "name": "uniform 30.5 mm grid", "sub": "bars snapped to the grid · grid-mode control",
          "elements": "4,961 nodes · 22,002 elements", "n": 2726277, "color": "var(--uni)",
@@ -660,6 +660,71 @@ def c2_finished_block(r, f):
       {f'<img src="{f["fig_comparison"]}" alt="C loops over the digitized Fig. 9(b) record, its envelope and Aydin" style="border-radius:6px;border:1px solid var(--line)">' if f.get("fig_comparison") else ""}
     </article>'''
 
+# cyclic B (D120): scored on the 5 ms smoothed series by memory map (score_cycb.py approach); tips are the
+# drive's true reversals, one per protocol level; energy is ∫V du from the upward zero crossing to the next,
+# recomputed for C with the SAME definition (so these C numbers are not D117's)
+CYCB_FIN = {"peak": 154.8, "peak_drift": 2.3215, "raw": 158.1, "raw_drift": 2.0888, "ring": 1.022,
+            "resid_kN": 1.3, "resid_pct": 0.8, "steady_kN": 22.7, "steady_pct": 14.7,
+            "hours": 431041 / 3600, "steps": 34131359,
+            # level, applied mm, B +tip, B -tip, test +, test -, C +, C -, option B push (+)
+            "levels": [("0.5%", 16.0, 140.6, -138.9, 112.1, -96.4, 140.0, -139.2, None),
+                       ("0.75%", 24.3, 147.0, -142.8, 126.4, -134.1, 145.6, -144.8, 144.8),
+                       ("1.0%", 33.0, 145.2, -145.5, 136.6, -139.0, 145.0, -144.0, 147.1),
+                       ("1.5%", 50.2, 149.5, -148.9, 147.5, -147.6, 145.2, -146.0, 151.1),
+                       ("2.0%", 67.2, 152.3, -152.2, 154.9, -153.9, 144.6, -145.4, 152.1),
+                       ("2.5%", 85.0, 154.0, -151.9, 163.8, -162.2, 146.6, -144.6, 150.5)],
+            # level drift %, C J, B J (same definition)
+            "energy": [(0.083, 22, 22), (0.202, 151, 147), (0.437, 404, 415), (0.665, 1967, 1877), (0.900, 3755, 3770),
+                       (1.372, 9038, 8833), (1.836, 14455, 14066), (2.322, 19502, 19857)],
+            # end-of-protocol snapshot, strain viewer: cracked, past eps_c0, rotated > 20 deg, bars yielded
+            "damage_end": {"B": (4841, 16, 43, 208), "C": (4834, 16, 30, 251)},
+            "damage_peak": (6070, 21, 37, 360)}
+if CYCB["done"]:
+    CYCB_FIN["fig_comparison"] = "data:image/png;base64," + _b64.b64encode((CYCB["dir"] / "figures" / "comparison.png").read_bytes()).decode()
+
+def cycb_finished_block(r, f):
+    lv = "".join(f"<tr><td>{n}</td><td>{ua:.1f}</td><td>{bp:+.1f} / {bn:+.1f}</td><td>{tp:+.1f} / {tn:+.1f}</td>"
+                 f"<td class='hi'>{bp/tp:.3f} / {bn/tn:.3f}</td><td>{bp/cp:.3f} / {bn/cn:.3f}</td>"
+                 f"<td>{(f'{bp/ob:.3f}' if ob else '<span class=dim>—</span>')}</td></tr>"
+                 for n, ua, bp, bn, tp, tn, cp, cn, ob in f["levels"])
+    en = "".join(f"<tr><td>±{L:.3f}%</td><td>{b:,}</td><td>{c:,}</td><td>{b/c:.3f}</td></tr>" for L, c, b in f["energy"])
+    tc, tb = sum(e[1] for e in f["energy"]), sum(e[2] for e in f["energy"])
+    (bc, bcr, bro, by), (cc, ccr, cro, cy) = f["damage_end"]["B"], f["damage_end"]["C"]
+    pc, pcr, pro, py = f["damage_peak"]
+    return f'''
+    <article class="run" style="--c:{r['color']}">
+      <header class="run-h">
+        <div><div class="run-name">{r['name']}</div><div class="run-sub">{r['sub']} · {r['elements']}</div></div>
+        <span class="chip ok"><i></i>finished · {f['hours']:.1f} h</span>
+      </header>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+      <dl class="kv">
+        <div><dt>peak, 5 ms smoothed</dt><dd>{f['peak']:.1f} kN · <b>{f['peak']/TEST:.3f} × test</b> at {f['peak_drift']:.2f}% — the best RW2 number</dd></div>
+        <div><dt>shape</dt><dd>still climbing at the last tip, not a plateau</dd></div>
+        <div><dt>raw maximum</dt><dd>{f['raw']:.1f} kN at {f['raw_drift']:.2f}% · {f['ring']:.3f} × the smoothed peak — ringing</dd></div>
+        <div><dt>residual, ascending p95</dt><dd>{f['resid_kN']:.1f} kN = {f['resid_pct']:.1f}% of peak — the peak is real</dd></div>
+        <div><dt>traced</dt><dd>all 8 levels to ±2.322%, back to −0.000% · converged</dd></div>
+        <div><dt>steps · wall clock</dt><dd>{f['steps']:,} · {f['hours']:.1f} h ≈ {f['hours']/24:.2f} d</dd></div>
+        <div><dt>vs C · vs option B push</dt><dd>{f['peak']/CYC2_FIN['peak']:.3f} × C's peak · {f['peak']/OPTB_FIN['peak']:.3f} × the push's</dd></div>
+        <div><dt>drift capacity</dt><dd>not measured — no failure switch was on</dd></div>
+      </dl>
+      <h3>per protocol level, smoothed loop tips (record read on its own flexural axis, D118)</h3>
+      <div class="scroll"><table><thead><tr><th>level</th><th>applied mm</th><th>B tips + / −</th><th>test + / −</th><th>B / test</th><th>B / C</th><th>B / option B push (+)</th></tr></thead><tbody>{lv}</tbody></table></div>
+      <p><b>Option B's gain survives cycling.</b> B equals C to 1% through the 1.0% level, as expected: the boundary fracture energy acts only once the toe is past ε<sub>c0</sub>. From there it opens to +2 to +3% at 1.5% and +5% at 2.0% and 2.5%, on both sides. The cyclic tips sit on the option B push (0.99–1.00 × at 1.5–2.0%) and 2% above it at 2.5%, where iso 0.02 has had the most reversals to act (the push ran with iso 0).</p>
+      <p><b>Against the test:</b> 1.06 / 1.05 × at the 1.0% level, 1.01 / 1.01 at 1.5%, 0.98 / 0.99 at 2.0%, 0.94 / 0.94 at 2.5%. C read 0.90 / 0.89 at 2.5%, so the large-drift gap shrinks from 10% to 6%. The 0.5% row is the steep-rise slope artefact of the axis correction, not a strength error.</p>
+      <h3>energy dissipated per cycle (∫V du, upward zero crossing to the next; C recomputed the same way)</h3>
+      <div class="scroll"><table><thead><tr><th>level</th><th>B, J</th><th>C, J</th><th>B / C</th></tr></thead><tbody>{en}<tr><td class="hi">total</td><td class="hi">{tb:,}</td><td class="hi">{tc:,}</td><td class="hi">{tb/tc:.3f}</td></tr></tbody></table></div>
+      <p><b>Stronger, not fuller.</b> Total dissipation is {tb/tc:.3f} × C's: the boundary fracture energy adds resistance at the tips without widening the loops. These C numbers differ from D117's table because the cycle definition differs; only same-definition ratios are quoted.</p>
+      <h3>damage (strain viewer, change of length)</h3>
+      <div class="scroll"><table><thead><tr><th>snapshot</th><th>cracked</th><th>past ε<sub>c0</sub></th><th>rotated &gt; 20°</th><th>bars yielded</th></tr></thead><tbody>
+        <tr><td>B at its peak, +76.5 mm</td><td>{pc:,}</td><td>{pcr}</td><td>{pro}</td><td>{py}</td></tr>
+        <tr><td>B at the end</td><td>{bc:,}</td><td>{bcr}</td><td class="hi">{bro}</td><td>{by}</td></tr>
+        <tr><td>C at the end</td><td>{cc:,}</td><td>{ccr}</td><td class="hi">{cro}</td><td>{cy}</td></tr></tbody></table></div>
+      <p>At the end B and C have the same cracking and crushing. B has fewer yielded bars (208 vs 251), because the toe concrete keeps more of the moment. Rotated struts stay in the tens (43 vs 30), so the corner mechanism does not come back.</p>
+      <p><b>Limits.</b> G<sub>fc</sub> 195 N/mm is derived (source line × gauge), not fitted; its sensitivity is unmeasured. Iso 0.02 is our assumption. Steel rupture is off and the concrete residual is 0.2, so the wall cannot fail and there is no capacity. Bar buckling is not modelled.</p>
+      {f'<img src="{f["fig_comparison"]}" alt="cyclic B loops over the digitized Fig. 9(b) record, its envelope and Aydin" style="border-radius:6px;border:1px solid var(--line)">' if f.get("fig_comparison") else ""}
+    </article>'''
+
 def sw(kind, color):
     if kind == "run":
         return f'<svg width="34" height="12" viewBox="0 0 34 12"><line x1="1" y1="6" x2="33" y2="6" stroke="{color}" stroke-width="2.2"/><circle cx="8" cy="6" r="3" fill="{color}"/><circle cx="26" cy="6" r="3" fill="{color}"/></svg>'
@@ -690,7 +755,7 @@ LEGEND_CYC = (
     '<div class="legend">'
     + f'<span>{sw("run","var(--ink)")}<span><b>pushover twin</b> — same model, monotonic, {TWIN_STATE}</span></span>'
     + f'<span>{sw("run","var(--hoop)")}<span><b>option a</b> — twin + hoops tied to the edge, {HOOP_STATE}</span></span>'
-    + f'<span>{sw("run","var(--cycb)")}<span><b>cyclic B</b> — C + boundary G<sub>fc</sub> 195, {run_state(CYCB)}, raw 50k-step console samples</span></span>'
+    + f'<span>{sw("run","var(--cycb)")}<span><b>cyclic B</b> — C + boundary G<sub>fc</sub> 195, {'finished 9 Nov' if CYCB['done'] else run_state(CYCB)}, raw 50k-step console samples</span></span>'
     + f'<span>{sw("run","var(--c2)")}<span><b>C</b> — cyclic, toe fix + iso 0.02, {run_state(CYC2)}, raw 50k-step console samples</span></span>'
     + f'<span>{sw("run","var(--cyc)")}<span><b>model loops</b> — the finished crushing cyclic, measured inputs to ±2.32%, raw 50k-step console samples</span></span>'
     + CLOUD_LEG + '</div>')
@@ -776,8 +841,9 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
     {cyc_block(CYC2) if not CYC2["done"] else ''}
     {cyc_block(CYC) if CYC["alive"] and not CYC["done"] else ''}
     {''.join(twin_block(r) for r in (OPTB, HOOP, TWIN) if not r['done'])}
-    {'' if not all(r['done'] for r in (CYCB, OPTB, HOOP, TWIN, CYC2)) else '<div class="gates"><div class="gate"><div><div class="t">Nothing is running</div><div class="d">option B finished 4 Nov 08:24 · the next run awaits your go</div></div><span class="chip todo">idle</span></div></div>'}
+    {'' if not all(r['done'] for r in (CYCB, OPTB, HOOP, TWIN, CYC2)) else '<div class="gates"><div class="gate"><div><div class="t">Nothing is running</div><div class="d">cyclic B finished 9 Nov · the next run awaits your go</div></div><span class="chip todo">idle</span></div></div>'}
     <div class="tiles">
+      <div class="tile"><span class="k">cyclic B · finished 9 Nov</span><span class="v">{CYCB_FIN['peak']/TEST:.3f} ×</span><span class="s">{CYCB_FIN['peak']:.1f} kN at 2.32% · C + boundary G<sub>fc</sub> 195 · per level 1.06 / 1.01 / 0.98 / 0.94 at 1.0 / 1.5 / 2.0 / 2.5% (C: 1.06 / 0.98 / 0.93 / 0.90)</span></div>
       <div class="tile"><span class="k">option B · finished 4 Nov</span><span class="v">{OPTB_FIN['peak']/TEST:.3f} ×</span><span class="s">{OPTB_FIN['peak']:.1f} kN at 2.0% · boundary G<sub>fc</sub> 195 · per level 1.08 / 1.02 / 0.98 / 0.92 at 1.0 / 1.5 / 2.0 / 2.5% (option a: 0.887 ×)</span></div>
       <div class="tile"><span class="k">C · cyclic · finished 27 Oct</span><span class="v">{CYC2_FIN['peak']/TEST:.3f} ×</span><span class="s">{CYC2_FIN['peak']:.1f} kN, flat 0.66–2.32% · toe fix + iso 0.02 (Sep cyclic: {CYC_FIN['peak']/TEST:.3f} ×)</span></div>
       <div class="tile"><span class="k">C per protocol level (D118)</span><span class="v">0.90 ×</span><span class="s">at the 2.5% level · 0.93 at 2.0% · 0.98 at 1.5% · 1.06 at 1.0% — record read at the flexural displacement, Table 1 col. c</span></div>
@@ -811,6 +877,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
 
   <section class="sect">
     <h2>Finished runs</h2>
+    {cycb_finished_block(CYCB, CYCB_FIN) if CYCB['done'] else ''}
     {optb_finished_block(OPTB, OPTB_FIN) if OPTB['done'] else ''}
     {c2_finished_block(CYC2, CYC2_FIN) if CYC2['done'] else ''}
     {hoop_finished_block(HOOP, HOOP_FIN) if HOOP['done'] else ''}
@@ -879,7 +946,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
       <div class="step"><span class="n">stage 4</span><span class="w">Cyclic, measured inputs<small>coupon f<sub>y</sub> 434/448, kinematic b 0.02, confined boundary f'c 47.6, the test's own 8 levels to ±2.32% · 0.857 ×, 123.7 h (D113). Replaced the b 0.015 / invented-ladder plan; --steel-iso was inert (D112)</small></span><span class="chip ok"><i></i>done</span></div>
       <div class="step"><span class="n">next · A</span><span class="w">Monotonic twin of the cyclic<small>143.5 kN = 0.879 × at 0.58%, 1.026 × the cyclic peak; cycling costs ~2% from 34 mm on; same step-down drift as the nominal runs · 9.2 h</small></span>{TWIN_CHIP}</div>
       <div class="step"><span class="n">option B</span><span class="w">Confined boundary fracture energy (D118)<small>REDEFINED 3 Nov: the slope form (0.0245 → 0.033 at residual) was shown inert on option a's end snapshot — one strut of 1,995 sits in the window a slope changes, the two corner struts carrying the toe's −32 kN·m are at strains of 0.06, on the floor under both laws. Instead the boundary grade gets its own compressive fracture energy through the crack-band regularizer: --gfc-be 195 N/mm (the source's −1,280 line over its 229 mm gauge), crushing strain 0.0246 → 0.227, same 0.2 f'c floor. Predicted ≤ 3% on the plateau. RESULT (4 Nov, 9.4 h): 153.2 kN = 0.938 ×, +3 to +7% over option a from 1.0% on, the verticals hold their moment to 2.0% — prediction wrong by 2× (D119)</small></span>{OPTB_CHIP}</div>
-      <div class="step"><span class="n">cyclic B</span><span class="w">Cyclic twin of option B<small>C's model plus --gfc-be 195: does the +3 to +7% hold under the test's own reversals? Launched 4 Nov 15:45 at 2.32%, about 120 h. Scored per protocol level when it finishes (D118 axis)</small></span>{run_chip(CYCB)}</div>
+      <div class="step"><span class="n">cyclic B</span><span class="w">Cyclic twin of option B<small>C's model plus --gfc-be 195: does the +3 to +7% hold under the test's own reversals? Launched 4 Nov 15:45 at 2.32%, 119.7 h. Result: 154.8 kN = 0.948 ×; equal to C through 1.0%, then +3% at 1.5% and +5% at 2.0–2.5%; on the option B push; per level 1.06 / 1.01 / 0.98 / 0.94 at 1.0 / 1.5 / 2.0 / 2.5%; dissipation 0.994 × C (D120)</small></span>{run_chip(CYCB)}</div>
       <div class="step"><span class="n">C</span><span class="w">Cyclic with the toe fix + isotropic hardening<small>the September cyclic plus hoops to the edge (D115) and iso a1 = a3 = 0.02 now applied (D112 fix); the test's 8 levels to ±2.32%, 122.4 h. Result: 146.9 kN = 0.900 ×, 1.08–1.11 × the September cyclic at matched displacement, on top of the option a push; iso alone adds 2–3.5% from 0.9% drift; 0.88 × the test at 68 mm remains (D117) · iso is our assumption: the source steel is kinematic only</small></span>{run_chip(CYC2)}</div>
       <div class="step"><span class="n">option a</span><span class="w">Hoops tied to the edge (D115)<small>A's model with every hoop leg run out to the edge node line, so the corner cover is tied in at the 76 mm hoop pitch; pushed to 2.32%, ~9.5 h. Result: the release is gone, a flat 142–145 kN plateau to 2.32%, +6–7% over A at 34–68 mm — D114 confirmed (D116)</small></span>{HOOP_CHIP}</div>
       <div class="step"><span class="n">fix</span><span class="w">Smoothed matched-displacement tables<small>D110: feed the comparison the 5 ms series, then rescore every RW2 run · no FE run</small></span><span class="chip todo">proposed</span></div>

@@ -4092,3 +4092,71 @@ cyclic twin (B + iso 0.02 on the test protocol, ~120 h) is not run, and C showed
 the corner is tied in (D117). No failure switch, so no capacity. Peak-vs-peak is 0.938× but the test's 163.3 is
 at its last level, where B reads 0.919×; the 1.5% and 2.0% levels are 1.02× and 0.98×. The P·Δ convention of the
 test rig (D118 §3) remains open and is worth up to 4.3% at 68 mm.
+
+### D120 — 2026-11-09 — Cyclic B (C + confined boundary Gfc = 195 N/mm) finishes at 0.948× the test, the best RW2 number: option B's gain SURVIVES cycling — equal to C through the 1.0% level, +3% at 1.5%, +5% at 2.0 and 2.5%, the tips on the option B push; per level 1.06 / 1.01 / 0.98 / 0.94× at 1.0 / 1.5 / 2.0 / 2.5%; dissipation unchanged (0.994× C), so the boundary fracture energy buys strength, not loop width
+
+**Run:** `2026-11-04_154539_cyclic_crushing-solved_perfect_guniform_m30.5_iso0.02_tb1000_hoopedge_gfcbe195_d2.3224pct_protomeasured`,
+launched detached 4 Nov 15:45 (D111), 34,131,359 explicit steps, 431,041 s (119.7 h), converged, all 8 measured
+levels to ±2.322% and back to −0.000%. C's exact model (D117: measured inputs, hoops to the edge, iso 0.02, top
+band 1000, uniform 30.5) plus option B's one number, `--gfc-be 195` (D118 §4/D119). The question: does option
+B's +3 to +7% over option a hold under the test's own reversals, the way option a's plateau held in C?
+
+**Headline (5 ms smoothed):** **154.8 kN = 0.948×** the test (C 0.900×, option B push 0.938×, Aydin's own
+1.040×), at 2.32% drift — still climbing at the last tip, so "drift at peak" is the end of the protocol, not a
+plateau. Raw maximum 158.1 kN at 2.09% is ringing (1.022× the smoothed peak). Ascending residual 1.3 kN = 0.8%
+of peak; steady maximum 22.7 kN = 14.7% (C 18.8%). Peak 1.054× C's and 1.010× the push's.
+
+**Per protocol level (D118 convention; smoothed loop tips at the drive's true reversals, one per level):**
+
+| level | applied (mm) | B + / − | test + / − (col. c) | B / test | B / C | B / option B push (+) |
+|---|---|---|---|---|---|---|
+| 0.5% | 16.0 | 140.6 / −138.9 | 112.1 / −96.4 | 1.254 / 1.441 | 1.004 / 0.998 | — |
+| 0.75% | 24.3 | 147.0 / −142.8 | 126.4 / −134.1 | 1.163 / 1.065 | 1.009 / 0.986 | 1.015 |
+| 1.0% | 33.0 | 145.2 / −145.5 | 136.6 / −139.0 | 1.063 / 1.047 | 1.001 / 1.011 | 0.987 |
+| 1.5% | 50.2 | 149.5 / −148.9 | 147.5 / −147.6 | 1.013 / 1.009 | 1.030 / 1.020 | 0.989 |
+| 2.0% | 67.2 | 152.3 / −152.2 | 154.9 / −153.9 | 0.983 / 0.989 | 1.053 / 1.047 | 1.001 |
+| 2.5% | 85.0 | 154.0 / −151.9 | 163.8 / −162.2 | 0.940 / 0.937 | 1.051 / 1.051 | 1.023 |
+
+C on the same basis read 1.06 / 0.98 / 0.93 / 0.90 at the 1.0 / 1.5 / 2.0 / 2.5% levels (D118), so the gap at
+the last level shrinks from 10% to 6%. The 0.5% row is the steep-rise slope artefact of the axis correction.
+At matched displacement (the older convention, smoothed envelope within ±0.25 mm; the same script reproduces
+C's published 0.997 / 0.935 / 0.883 to 0.001): B / test env. 1.108 / 1.010 / 0.961 / 0.927 at 17 / 34 / 51 / 68 mm.
+The run's own `report.md` table (1.166 / 1.014 / 0.975 / 0.938) is the RAW window and reads high (D110).
+
+**What the reversals did.** B equals C to 1% through the 1.0% level, as predicted: the boundary fracture energy
+acts only once the toe passes ε_c0. From 1.5% it opens symmetrically on both sides. The cyclic tips sit ON the
+option B push (0.99–1.00× at 1.5–2.0%) and 2% above it at 2.5%, the level where iso 0.02 has had the most
+reversals to act (the push ran with iso 0; D117 measured iso's share at 2.5–3.5% there). So D117's finding —
+cycling costs nothing once the corner is tied in — extends to a toe that holds: the gain is not a monotonic
+artefact.
+
+**Dissipation (∫V du per full cycle, upward zero crossing to the next; C recomputed with the SAME definition,
+so these C numbers are NOT D117's table, whose cycle boundaries differ):**
+
+| level | 0.083 | 0.202 | 0.437 | 0.665 | 0.900 | 1.372 | 1.836 | 2.322 | total |
+|---|---|---|---|---|---|---|---|---|---|
+| C, J | 22 | 151 | 404 | 1,967 | 3,755 | 9,038 | 14,455 | 19,502 | 49,294 |
+| B, J | 22 | 147 | 415 | 1,877 | 3,770 | 8,833 | 14,066 | 19,857 | 48,987 |
+
+B / C = 0.994 in total and within ±5% at every level. The confined boundary's fracture energy lifts the tips
+without widening the loops: it changes WHICH struts carry the compression (a toe that holds), not how much
+energy the crack/yield cycle releases. No test number: the digitized record is an unordered point cloud.
+
+**Damage (strain viewer, change-of-length; `board/strain_viewer.py` now reads `disps_peak`/`disps_final` by
+memory map, since `json.load` of a 2.45 GB cyclic file is not an option):**
+
+| snapshot | cracked | past ε_c0 | rotated > 20° | bars yielded |
+|---|---|---|---|---|
+| B at its raw peak (+76.5 mm) | 6,070 | 21 | 37 | 360 |
+| B at the end | 4,841 | 16 | 43 | 208 |
+| C at the end | 4,834 | 16 | 30 | 251 |
+
+Cracking and crushing at the end match C. Fewer bars remain yielded (208 vs 251) because the toe concrete
+keeps more of the moment. Rotated struts stay in the tens (the September cyclic had 260, D117), so the corner
+mechanism stays fixed under cycling with the new law too.
+
+**Limits.** Gfc = 195 N/mm is derived (source line × gauge), not fitted, and its sensitivity is still unmeasured
+— a bracket run (e.g. 100 N/mm) is the obvious next cell. Iso a1 = a3 = 0.02 is our assumption; the source steel
+is kinematic only. Steel rupture is off and the concrete residual is 0.2, so the wall cannot fail: "no level fell
+to 80%" is not a capacity. Bar buckling is not modelled. The P·Δ convention of the test rig (D118 §3) remains
+open and is worth up to 4.3% at 68 mm — about the size of the 6% still missing at the last level.
