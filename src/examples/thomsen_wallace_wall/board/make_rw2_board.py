@@ -459,6 +459,45 @@ def live_loops_block(run, best):
       </div>
     </article>'''
 
+def running_vs_test_block(runs):
+    """RUNNING NOW vs THE EXPERIMENT (user, 2026-11-10): one chart per analysis kind that shows ONLY the
+    analyses currently running against the test data — no finished runs, no Aydin. A running pushover is
+    drawn as its curve in the positive quadrant; a running cyclic as its loops in both quadrants. Each run
+    has its own strong colour and a ring on its current position."""
+    push = [r for r in runs if r.get("kind") == "pushover" and r["samples"]]
+    cyc = [r for r in runs if r.get("kind") == "cyclic" and r["samples"]]
+    if not push and not cyc:
+        return ""
+    def leg(rs):
+        out = []
+        for r in rs:
+            i, d, v, t = r["samples"][-1]
+            out.append(f'<span>{sw("run", r["color"])}<span><b>{r["short"]}</b> — running, {i / r["n"] * 100:.0f}% done; '
+                       f'ring = now, {d:+.2f}% drift = {d * H_MM / 100:+.1f} mm, {v:+.1f} kN (raw)</span></span>')
+        return "".join(out)
+    exp = (f'<span>{sw("cloud","var(--faint)")}<span><b>test loops</b> — Thomsen &amp; Wallace RW2, digitized from Aydin et al. 2019 Fig. 9(b)</span></span>'
+           f'<span>{sw("dash","var(--test)")}<span><b>test envelope</b> — the outline of those loops</span></span>'
+           f'<span>{sw("fine","var(--test)")}<span><b>163.3 kN</b> — measured peak, Aydin et al. 2019 Table 4</span></span>')
+    note = ('Model: raw 50k-step console samples (tips can ring 1–3% high), base shear against the APPLIED top displacement. '
+            'Test: plotted on its own FLEXURAL displacement axis (Orakcal &amp; Wallace 2006 Table 1 col. c), so at the same drift the test sits '
+            '12–24% further right than an applied-displacement curve would (D118); per-level ratios are in the table below.')
+    parts = []
+    if push:
+        parts.append(f'''
+      <h3>running pushover{'s' if len(push) > 1 else ''} vs the test</h3>
+      <canvas id="cRunPush" style="height:360px" aria-label="Running pushover analyses against the test envelope and loops, positive quadrant"></canvas>
+      <div class="legend">{leg(push)}{exp}</div>''')
+    if cyc:
+        parts.append(f'''
+      <h3>running cyclic analys{'es' if len(cyc) > 1 else 'is'} vs the test</h3>
+      <canvas id="cRunCyc" style="height:380px" aria-label="Running cyclic analyses against the test loops, both quadrants"></canvas>
+      <div class="legend">{leg(cyc)}{exp}</div>''')
+    return f'''
+    <article class="run" style="--c:var(--test)">
+      <header class="run-h"><div><div class="run-name">Running now vs the experiment</div>
+        <div class="run-sub">{note}</div></div></header>{"".join(parts)}
+    </article>'''
+
 def run_state(r):
     return "finished" if r["done"] else "running" if r["alive"] else "stopped"
 
@@ -787,6 +826,14 @@ def sw(kind, color):
     if kind == "cloud":
         return f'<svg width="34" height="12" viewBox="0 0 34 12">' + "".join(f'<rect x="{x}" y="{y}" width="1.6" height="1.6" fill="{color}"/>' for x, y in ((3,4),(7,8),(11,3),(15,7),(19,5),(23,9),(27,4),(31,7))) + '</svg>'
 
+# every analysis the board knows, tagged with its kind and a short legend name; RUNNING = alive and not done
+for _r, _k, _short in ((BSLIP, "pushover", "bond-slip pushover"), (GF100, "pushover", "Gfc 100 pushover"),
+                       (GF300, "pushover", "Gfc 300 pushover"), (OPTB, "pushover", "option B pushover"),
+                       (HOOP, "pushover", "option a pushover"), (TWIN, "pushover", "pushover twin"),
+                       (CYCB, "cyclic", "cyclic B"), (CYC2, "cyclic", "cyclic C"), (CYC, "cyclic", "September cyclic")):
+    _r["kind"], _r["short"] = _k, _short
+RUNNING = [r for r in (BSLIP, GF100, GF300, OPTB, HOOP, TWIN, CYCB, CYC2, CYC) if r["alive"] and not r["done"]]
+
 CLOUD_LEG = f'<span>{sw("cloud","var(--faint)")}<span><b>test loops</b> — the digitized Fig. 9(b) cyclic record, grey background</span></span>'
 LEGEND_PUSH = (
     '<div class="legend">'
@@ -888,8 +935,8 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
 
   <section class="sect">
     <h2>Running now</h2>
+    {running_vs_test_block(RUNNING)}
     {cyc_block(CYCB) if not CYCB["done"] else ''}
-    {live_loops_block(CYCB, CYC2) if not CYCB["done"] else ''}
     {vs_best_block(CYCB, CYC2, "cyclic") if not CYCB["done"] else ''}
     {cyc_block(CYC2) if not CYC2["done"] else ''}
     {cyc_block(CYC) if CYC["alive"] and not CYC["done"] else ''}
@@ -1062,15 +1109,18 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
     var xs=(xlim[1]-xlim[0])>1?0.5:0.1; for(var x=Math.ceil(xlim[0]/xs-1e-9)*xs; x<=xlim[1]+1e-9; x+=xs){{ g.beginPath(); g.moveTo(X(x),T); g.lineTo(X(x),Hh-B); g.stroke(); g.fillText(x.toFixed(1)+'%',X(x)-11,Hh-B+14); }}
     g.fillStyle=faint; g.globalAlpha=.55; R.cloud.forEach(function(p){{ if(p[0]>=xlim[0]&&p[0]<=xlim[1]&&p[1]>=ylim[0]&&p[1]<=ylim[1]) g.fillRect(X(p[0])-.7,Y(p[1])-.7,1.4,1.4); }}); g.globalAlpha=1;
     function poly(pts,col,w,dash){{ g.strokeStyle=col; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); var f=true; pts.forEach(function(p){{ if(p[0]<xlim[0]||p[0]>xlim[1]) return; var px=X(p[0]),py=Y(Math.max(ylim[0],Math.min(ylim[1],p[1]))); if(f){{g.moveTo(px,py);f=false;}} else g.lineTo(px,py); }}); g.stroke(); g.setLineDash([]); }}
-    if(o.refs){{ poly(R.env,test,1.6,[5,4]); poly(R.aydin,ayd,1.4,[2,3]);
+    if(o.refs){{ poly(R.env.filter(function(p){{return p[0]>0}}),test,1.6,[5,4]); poly(R.env.filter(function(p){{return p[0]<0}}),test,1.6,[5,4]); if(!o.noAydin) poly(R.aydin,ayd,1.4,[2,3]);
       g.strokeStyle=test; g.lineWidth=1.2; g.setLineDash([1,3]); g.beginPath(); g.moveTo(L,Y(TEST)); g.lineTo(W-Rr,Y(TEST)); g.stroke(); g.setLineDash([]);
+      if(ylim[0]<0){{ g.strokeStyle=test; g.setLineDash([1,3]); g.beginPath(); g.moveTo(L,Y(-TEST)); g.lineTo(W-Rr,Y(-TEST)); g.stroke(); g.setLineDash([]); }}
       g.fillStyle=test; g.font='10px IBM Plex Mono, monospace'; g.fillText('measured 163.3 kN',W-Rr-104,Y(TEST)-4); }}
     if(o.axes0){{ g.strokeStyle=line; g.lineWidth=1.4; g.beginPath(); g.moveTo(X(0),T); g.lineTo(X(0),Hh-B); g.moveTo(L,Y(0)); g.lineTo(W-Rr,Y(0)); g.stroke(); }}
     runs.forEach(function(r){{ var col=css(r.c); g.globalAlpha=r.a||1; poly(r.pts,col,r.w||o.lw||2.2); g.fillStyle=col; var rad=r.d||o.dot||3.2; r.pts.forEach(function(p){{ if(p[0]>=xlim[0]&&p[0]<=xlim[1]){{ g.beginPath(); g.arc(X(p[0]),Y(Math.max(ylim[0],Math.min(ylim[1],p[1]))),rad,0,6.3); g.fill(); }} }}); g.globalAlpha=1;
       if(r.live&&r.pts.length){{ var q=r.pts[r.pts.length-1]; g.strokeStyle=col; g.lineWidth=2.4; g.beginPath(); g.arc(X(q[0]),Y(q[1]),7,0,6.3); g.stroke(); }} }});
     g.fillStyle=ink; g.font='11px IBM Plex Sans, sans-serif'; g.fillText('base shear (kN)  vs  drift (%) = top displacement / 3660 mm', L+6, T+12);
   }}
-  function all(){{ draw('cPush',[0,2.1],[0,180],PUSH,{{refs:true,ys:30,dot:2.2}}); draw('cCyc',[-2.5,2.5],[-200,200],CYCR,{{axes0:true,lw:1.6,dot:1.8}}); draw('cLive',[-2.5,2.5],[-200,200],LIVE,{{axes0:true,lw:2.2,dot:2.4}}); }}
+  var RUNP={json.dumps([{"c": r["color"], "pts": [[0.0, 0.0]] + [[x[1], x[2]] for x in r["samples"]], "live": True, "w": 2.8, "d": 2.6} for r in RUNNING if r["kind"] == "pushover"])};
+  var RUNC={json.dumps([{"c": r["color"], "pts": [[0.0, 0.0]] + [[x[1], x[2]] for x in r["samples"]], "live": True, "w": 2.2, "d": 2.2} for r in RUNNING if r["kind"] == "cyclic"])};
+  function all(){{ draw('cPush',[0,2.1],[0,180],PUSH,{{refs:true,ys:30,dot:2.2}}); draw('cCyc',[-2.5,2.5],[-200,200],CYCR,{{axes0:true,lw:1.6,dot:1.8}}); draw('cLive',[-2.5,2.5],[-200,200],LIVE,{{axes0:true,lw:2.2,dot:2.4}}); draw('cRunPush',[0,2.4],[0,180],RUNP,{{refs:true,noAydin:true,ys:30}}); draw('cRunCyc',[-2.5,2.5],[-200,200],RUNC,{{refs:true,noAydin:true,axes0:true}}); }}
   all(); window.addEventListener('resize',all);
   if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',all);
 }})();
