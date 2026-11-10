@@ -9,6 +9,8 @@ variants for the linear-material studies).
 
 from __future__ import annotations
 
+import math
+
 from .model import NDMaterial, UniaxialMaterial
 from .problem import ConcreteGrade, SteelGrade
 
@@ -566,3 +568,49 @@ def bond_elastic_brittle(
     strains = [-eps_max, -eps_drop, -eps_cr, 0.0, eps_cr, eps_drop, eps_max]
     stresses = [-res, -res, -ft, 0.0, ft, res, res]
     return UniaxialMaterial(tag, "ElasticMultiLinear", ("-strain", *strains, "-stress", *stresses))
+
+
+def bond_slip_mc2010(
+    fc: float,
+    perimeter: float,
+    trib_length: float,
+    tag: int,
+    *,
+    elastic: bool = False,
+    s1: float = 1.0,
+    s3: float = 5.0,
+    alpha: float = 0.4,
+    tau_f_ratio: float = 0.4,
+    s_first: float = 0.1,
+) -> tuple[list[UniaxialMaterial], float]:
+    """Bond-slip FORCE-SLIP spring for one bar node: fib Model Code 2010 (Sec. 6.1.1), D123.
+
+    The bar-axis law of a coincident-node `zeroLength` interface (`build_lattice_rc(bond_slip=)`):
+    force = bond stress x bar perimeter x the bar length the node carries (`trib_length`).
+    MC2010 Table 6.1-1, deformed bars, pull-out, good bond conditions: tau_max = 2.5 sqrt(fc),
+    tau = tau_max (s/s1)^alpha up to s1 = 1.0 mm, a plateau to s2 = 2.0 mm, a linear fall to the
+    residual tau_f = 0.4 tau_max at s3 (the clear rib spacing).
+
+    OpenSees `Hysteretic` holds THREE backbone points, so the curve is approximated by
+    (s_first, tau(s_first)), (s1, tau_max), (s3, tau_f): the power-law rise is kept to its first
+    point (initial stiffness tau(0.1 mm)/0.1 mm), the s1-s2 plateau is dropped (the fall starts at
+    s1), and the residual holds flat past s3. No pinching, no damage — symmetric, unpinched loops;
+    a cyclic bond rule is NOT calibrated here (cf. D95/D96). `elastic=True` returns the initial
+    stiffness as a linear spring, for the elastic twin.
+
+    Returns (materials, k0): elements use the LAST material; k0 (N/mm) is the initial stiffness,
+    recorded on the model so the explicit time step can see the spring (`critical_time_step`).
+    Units N, mm, MPa.
+    """
+    tau_max = 2.5 * math.sqrt(fc)
+    f_of = perimeter * trib_length                       # N per MPa of bond stress
+    f_max = tau_max * f_of
+    f_a = f_max * (s_first / s1) ** alpha
+    f_f = tau_f_ratio * f_max
+    k0 = f_a / s_first
+    if elastic:
+        return [UniaxialMaterial(tag, "Elastic", (k0,))], k0
+    args = (f_a, s_first, f_max, s1, f_f, s3,
+            -f_a, -s_first, -f_max, -s1, -f_f, -s3,
+            1.0, 1.0, 0.0, 0.0, 0.0)
+    return [UniaxialMaterial(tag, "Hysteretic", args)], k0

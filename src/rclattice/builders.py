@@ -75,6 +75,8 @@ def build_lattice_rc(
     bond_horizon: "float | None" = None,
     bond_mass_share: float = 0.1,
     i_accept_the_known_bond_defect: bool = False,
+    bond_slip: "Callable[[Rebar, float], tuple[list[UniaxialMaterial], float]] | None" = None,
+    bond_slip_transverse: float = 1.0e5,
 ) -> tuple[Model, EdgeNodes]:
     """RC lattice builder (D19/D20, Stage 2): per-zone, length-regularized concrete struts +
     steel rebar struts.
@@ -108,6 +110,16 @@ def build_lattice_rc(
     node pair — for a GRADED grid (D104, `mesh.mesh_rectangle_lines`) whose struts need areas
     scaled to their local tributary width (`mesh.tributary_area_scale`). A length-only rule cannot
     express that, since a horizontal strut's width is the VERTICAL spacing beside it.
+
+    BOND-SLIP (D123, optional — default OFF). `bond_slip(rebar, trib_length) -> (materials, k0)`
+    gives every bar node its own steel node, COINCIDENT with its concrete node, joined by ONE
+    `zeroLength` element oriented along the bar: the bond law (the LAST material returned) acts on
+    the bar-axis slip, and a linear spring of `bond_slip_transverse` (N/mm) holds the transverse
+    direction (no separation). Unlike the horizon ring below it adds no concrete-like load path, so
+    it REDUCES TO PERFECT BOND as the bond stiffness goes to infinity — the limit test the ring fails.
+    `trib_length` is the bar length the node carries (half of each adjacent segment); k0 is the
+    law's initial stiffness, recorded in `model.spring_stiffness` for `critical_time_step`. Supports
+    propagate to the steel nodes (D83) and `bond_mass_share` applies, exactly as for the ring.
 
     BOND (D72, optional — default OFF, i.e. perfect bond as before).
 
@@ -144,6 +156,8 @@ def build_lattice_rc(
     so the TOTAL is conserved exactly. It exists because a steel node has no tributary area of its
     own, and a zero-mass DOF makes the dynamic runners singular.
     """
+    if bond_slip is not None and bond_material is not None:
+        raise ValueError("bond_slip and bond_material are two bond schemes; pass one")
     if bond_material is not None and not i_accept_the_known_bond_defect:
         raise ValueError(
             "bond_material is set, but the horizon-star bond scheme has a KNOWN DEFECT (D72): it "
@@ -189,6 +203,7 @@ def build_lattice_rc(
         bond_area_fn = bond_area if callable(bond_area) else (lambda _L: bond_area)
     bond_radius = (horizon if bond_horizon is None else bond_horizon) * mesh_size
     steel_of_concrete: dict[int, list[int]] = {}   # concrete idx -> steel node ids sitting on it
+    transverse_tag: int | None = None                 # D123: one Elastic material for every spring
     next_node = len(coords) + 1
 
     for rb in rebars:
@@ -206,7 +221,7 @@ def build_lattice_rc(
             tag = max(m.id for m in mats) + 1
         chain = rebar_node_chain(coords, rb.path, rebar_tol)
 
-        if bond_material is None:
+        if bond_material is None and bond_slip is None:
             # Perfect bond (D13): the bar's struts run on the concrete nodes themselves.
             bar_nodes = [c + 1 for c in chain]
         else:
@@ -223,6 +238,38 @@ def build_lattice_rc(
             model.add_element(eid, strut_element, (a, b), (rb.area, steel_tag[gid]), kind=rb.role)
             eid += 1
 
+        if bond_slip is not None:
+            # D123: one zeroLength per bar node, local x along the bar, local y across it.
+            pts = coords[chain]
+            seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+            for k, si in enumerate(bar_nodes):
+                trib = 0.5 * ((seg[k - 1] if k > 0 else 0.0) + (seg[k] if k < len(seg) else 0.0))
+                d = pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]
+                d = d / float(np.linalg.norm(d))
+                key = (id(rb), round(trib, 6))
+                if key not in bond_mat_cache:
+                    bmats, k0 = bond_slip(rb, trib)
+                    bmats = list(bmats)
+                    id_map = {m.id: tag + i for i, m in enumerate(bmats)}
+                    for bmat in bmats:
+                        bmat.args = tuple(id_map[v] if isinstance(v, int) and v in id_map else v
+                                          for v in bmat.args)
+                    for bmat in bmats:
+                        bmat.id = id_map[bmat.id]
+                        model.uniaxial_materials.append(bmat)
+                    tag += len(bmats)
+                    bond_mat_cache[key] = (bmats[-1].id, k0)
+                if transverse_tag is None:
+                    model.uniaxial_materials.append(UniaxialMaterial(tag, "Elastic", (bond_slip_transverse,)))
+                    transverse_tag, tag = tag, tag + 1
+                axial_tag, k0 = bond_mat_cache[key]
+                model.add_element(eid, "zeroLength", (chain[k] + 1, si),
+                                  ("-mat", axial_tag, transverse_tag, "-dir", 1, 2,
+                                   "-orient", float(d[0]), float(d[1]), 0.0, float(-d[1]), float(d[0]), 0.0),
+                                  kind="bond")
+                model.spring_stiffness[eid] = max(k0, bond_slip_transverse)
+                eid += 1
+            continue
         if bond_material is None:
             continue
         # `min_abs` drops the coincident concrete node (a zero-length truss is not an element) while
@@ -538,6 +585,14 @@ def critical_time_step(model: Model, modulus_of: "Callable[[Element], float]") -
         w = 2.0 * math.sqrt(modulus_of(e) * float(e.args[0]) / length / m_min)
         if w > w_max:
             w_max, worst = w, e
+    by_id = {e.id: e for e in model.elements}
+    for eid_, k in getattr(model, "spring_stiffness", {}).items():
+        e = by_id[eid_]
+        m_min = min(masses.get(e.nodes[0], 0.0), masses.get(e.nodes[1], 0.0))
+        if m_min > 0.0 and k > 0.0:
+            w = 2.0 * math.sqrt(k / m_min)        # zeroLength spring (D123): stiffness, no EA/L
+            if w > w_max:
+                w_max, worst = w, e
     if w_max <= 0.0:
         raise ValueError("no element gave a positive frequency — check masses and areas")
     return 2.0 / w_max, w_max, worst

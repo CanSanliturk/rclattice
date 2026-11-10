@@ -150,7 +150,9 @@ def _tip_stiffness(model, target: float = 0.02) -> float:
     from rclattice.model import Load
     from rclattice.opensees import run_pushover
 
-    top = select_nodes(model, (-1, 401, 399, 401))
+    # the load goes on CONCRETE nodes only, as the walls' drive does (D85): spreading it over a
+    # duplicated steel node too changes the load distribution, not the stiffness under test
+    top = select_nodes(model, (-1, 401, 399, 401), kind="concrete")
     ctrl = select_nodes(model, (-1, 1, 399, 401))[0]
     base = select_nodes(model, (-1, 401, -1, 1))
     res = run_pushover(model, lateral_loads=[Load(n, (1.0 / len(top), 0.0)) for n in top],
@@ -176,3 +178,38 @@ def test_rigid_bond_reduces_to_perfect_bond():
                                   bond_area=1e3 * CONC.ft))
     assert stiff <= perfect * 1.001, (
         f"bond made the model STIFFER: {stiff / perfect:.3f}x perfect bond")
+
+
+# --- D123: coincident-node zeroLength bond-slip springs -----------------------------------------
+
+def _slip_factory(scale=1.0, elastic=True):
+    from rclattice.materials import bond_slip_mc2010
+
+    def make(rb, trib):
+        mats, k0 = bond_slip_mc2010(CONC.fc, 30.0, trib, 0, elastic=elastic)
+        if scale != 1.0:
+            mats[-1].args = (mats[-1].args[0] * scale,)
+        return mats, k0 * scale
+    return make
+
+
+def test_bond_slip_topology():
+    """One zeroLength per bar node, each joining a concrete node to a coincident steel node."""
+    model = _build(bond_slip=_slip_factory())
+    springs = [e for e in model.elements if e.etype == "zeroLength"]
+    assert len(springs) == len(model.steel_nodes) == 10      # 5 + 5 chain nodes at mesh 100
+    for e in springs:
+        a, b = (np.asarray(model.nodes[n].coords) for n in e.nodes)
+        assert np.allclose(a, b)
+        assert e.nodes[1] in model.steel_nodes and e.id in model.spring_stiffness
+    assert not any(e.etype != "zeroLength" and e.kind == "bond" for e in model.elements)
+
+
+def test_bond_slip_reduces_to_perfect_bond_and_is_softer():
+    """The limit test the horizon ring fails (D121): stiff springs -> perfect bond exactly, and the
+    real law can only soften the model."""
+    perfect = _tip_stiffness(_build())
+    stiff = _tip_stiffness(_build(bond_slip=_slip_factory(scale=1e4), bond_slip_transverse=1e9))
+    real = _tip_stiffness(_build(bond_slip=_slip_factory()))
+    assert abs(stiff / perfect - 1.0) < 1e-3, f"stiff springs give {stiff / perfect:.4f}x perfect bond"
+    assert real <= perfect * 1.0001, f"bond-slip made the model STIFFER: {real / perfect:.4f}x"

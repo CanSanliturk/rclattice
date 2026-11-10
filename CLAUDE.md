@@ -984,6 +984,13 @@ the thin-nonlinear-beam lattice instability, D34).
   2.2% of option B; the whole lift over option a (18.75) is present at 100 N/mm. The result does NOT rest on the
   derived 195 N/mm — only on the boundary not crushing to the 0.2 f'c floor within 2.3% drift.
 
+- BOND-SLIP SPRINGS (D123, 2026-11-10): `build_lattice_rc(bond_slip=)` gives every bar node a coincident steel
+  node joined by ONE `zeroLength` along the bar (bond law on the bar axis, `bond_slip_transverse` 1e5 N/mm across),
+  with `materials.bond_slip_mc2010` (fib MC2010, good bond, 3-point Hysteretic approximation, cyclic rule NOT
+  calibrated). Passes the limit test the D72 ring fails: 1,000x stiffer = perfect bond to 1.0000; real law 0.999x
+  uncracked. `Model.spring_stiffness` feeds `critical_time_step`. RW2 `--bond mc2010` (schema v7). Slip INTO the
+  foundation is still not modelled. RW2 bond-slip pushover (option B + springs, 2.32%) launched 2026-11-10 10:51.
+
 Not yet: the aydin_aldemir_wall replica bond run (staged: `preflight.py --bond --explicit`, then
 `run.py --elastic --bond`, then `run.py --drift 0.0025 --bond --explicit`), and its
 cyclic/gauge/replot/compare scripts; the WSH3 cyclic run itself (staged: `cyclic.py --drift 0.0102 --gf-factor 2`, and see the

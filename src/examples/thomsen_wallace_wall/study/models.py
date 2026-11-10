@@ -52,13 +52,15 @@ def bond_kwargs(params: dict) -> dict:
     b = params["bond"]
     if b == "perfect":
         return {}
+    if b == "mc2010":
+        return {"bond_slip": True}               # D123: coincident zeroLength springs
     if b.startswith("bond") and b[4:].isdigit():
         residual = int(b[4:]) / 100.0
         if not 0.0 < residual <= 1.0:
             raise SystemExit(f"bond residual out of range in {b!r}")
         return {"bond": True, "bond_residual": residual,
                 "bond_damage": bool(params.get("bond_damage"))}
-    raise SystemExit(f"unknown bond {b!r}; use 'perfect' or 'bondNN'")
+    raise SystemExit(f"unknown bond {b!r}; use 'perfect', 'mc2010' or 'bondNN'")
 
 
 def gf_factor(params: dict) -> float:

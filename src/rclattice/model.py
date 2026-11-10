@@ -85,6 +85,9 @@ class Model:
     loads: list[Load] = field(default_factory=list)
     masses: dict[int, tuple[float, ...]] = field(default_factory=dict)  # node id -> per-DOF mass
     steel_nodes: set[int] = field(default_factory=set)   # ids of DUPLICATED bar nodes (bond only)
+    # zeroLength springs carry no length/area, so `critical_time_step` cannot size them from EA/L:
+    # element id -> largest initial stiffness of the spring (N/mm), recorded by the builder (D123)
+    spring_stiffness: dict[int, float] = field(default_factory=dict)
 
     def add_node(self, node_id: int, coords: tuple[float, ...]) -> Node:
         if len(coords) != self.ndm:

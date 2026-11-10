@@ -18,6 +18,7 @@ own coupon steel and confined boundary concrete (D110, Orakcal & Wallace 2006).
 v5 (2026-10-22): `hoop_edge` — run every hoop leg out to the panel's edge node line (D115), OFF by
 default so no v1-v4 run changes.
 v6 (2026-11-03): `gfc_be` — compressive fracture energy of the confined boundary grade, N/mm (D118 option B); 0 = the regularizer's default, so no v1-v5 run changes.
+v7 (2026-11-10): `bond=mc2010` — coincident-node zeroLength bond-slip springs with the fib MC2010 law (D123); 'perfect' stays the default, so no v1-v6 run changes.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ from rclattice.study.registry import (Param, Registry, analysis_param, analysis_
                                       concrete_params, discretisation_params, failure_params,
                                       rebar_params, report_params)
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 REGISTRY: tuple[Param, ...] = (
     analysis_param(),
@@ -38,8 +39,9 @@ REGISTRY: tuple[Param, ...] = (
           "model", stem=True, choices=("solved", "paper")),
     Param("bond", "", "perfect",
           "bond model: 'perfect' shares nodes; 'bondNN' gives each bar its own nodes tied by a "
-          "full-area ring whose residual after the brittle drop is NN% of f_t (D72/D96)",
-          "model", stem=True, choices=("perfect", "bond60", "bond70")),
+          "full-area ring whose residual after the brittle drop is NN% of f_t (D72/D96; 1.78x too stiff, D121); "
+          "'mc2010' ties each bar node to its concrete node by a zeroLength spring along the bar (D123)",
+          "model", stem=True, choices=("perfect", "mc2010", "bond60", "bond70")),
     Param("bond_damage", "bonddmg", False, "make the bond law's brittle drop IRREVERSIBLE (D95)",
           "model", flag=True),
 

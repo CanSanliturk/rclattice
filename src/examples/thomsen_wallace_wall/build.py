@@ -26,6 +26,7 @@ from rclattice.calibration import EnergyBalanceResult, aydin_closed_form_C, ener
 from rclattice.materials import (
     bond_elastic_brittle,
     bond_elastic_brittle_damaging,
+    bond_slip_mc2010,
     concrete_lattice_aydin,
     concrete_nd_elastic_planestress,
     concrete_uniaxial_elastic,
@@ -126,6 +127,7 @@ def wall_lattice(
     top_band_pitch: float = TOP_BAND_PITCH,
     hoop_to_edge: bool = False,
     gfc_boundary: float | None = None,
+    bond_slip: bool = False,
 ):
     """The calibrated RC lattice on either grid. `nonlinear=False` gives the elastic twin.
 
@@ -135,6 +137,10 @@ def wall_lattice(
     ON THE GRADE (D91); `bond` gives each bar its own nodes tied by a full-area ring with Aydin's
     elastic-brittle law at residual `bond_residual`, irreversible when `bond_damage`.
     `gfc_boundary` (D118) gives the confined boundary grade its own compressive fracture energy.
+    `bond_slip` (D123) ties every bar node to its concrete node by a coincident zeroLength
+    spring with the MC2010 bond-slip law along the bar (elastic initial stiffness when
+    `nonlinear=False`); every RW2 bar line is TWO bars (two curtains), so the perimeter is
+    2 pi d with d from half the line area.
     """
     if nonlinear and material == "aydin":
         cap = {} if fc_cap is None else {"fc_cap": fc_cap, "rsm": False}
@@ -164,6 +170,14 @@ def wall_lattice(
             grade, tag, eps_rupture=steel_rupture)
 
     extra = {}
+    if bond_slip:
+        if bond:
+            raise ValueError("bond (horizon ring) and bond_slip are two bond schemes; pass one")
+
+        def _slip(rb, trib):
+            d_bar = math.sqrt(4.0 * (rb.area / 2.0) / math.pi)        # two bars per line
+            return bond_slip_mc2010(GRADES["wall"].fc, 2.0 * math.pi * d_bar, trib, 0, elastic=not nonlinear)
+        extra = dict(bond_slip=_slip)
     if bond:
         _law = bond_elastic_brittle_damaging if bond_damage else bond_elastic_brittle
         extra = dict(bond_material=lambda zone, _L: _law(GRADES[zone], 0, residual=bond_residual),

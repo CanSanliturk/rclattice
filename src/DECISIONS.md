@@ -4236,3 +4236,58 @@ needed for the claim.
 **Limits.** Monotonic only (D120 showed cyclic tips sit on the option B push). No failure switch, so no capacity. The
 remaining shape error (early over-stiffness, 1.08–1.15× at 0.75–1.0%) is untouched by Gfc, as expected — it is the
 target of the perfect-bond question, blocked at D121 pending a bar-slip spring.
+
+### D123 — 2026-11-10 — Bond-slip as coincident-node zeroLength springs (fib MC2010 law): the interface the horizon ring never was. Passes the limit test exactly (1,000× stiffer = perfect bond to 1.0000) and softens the uncracked RW2 wall by only 0.1% with the real law; replaces the ring for the perfect-bond question (D121). RW2 bond-slip pushover launched
+
+**Why.** D121 measured the existing bond option (D72's horizon ring of full-area, concrete-law struts) at 1.78× the
+perfect-bond stiffness on RW2: it adds a second concrete lattice on every bar line, resists motions bond has nothing
+to do with, and cannot reduce to perfect bond at any stiffness. The perfect-bond question (user order, D121) needs an
+element that only allows SLIP — relative motion along the bar — and nothing else. User go-ahead 2026-11-10.
+
+**Library (opt-in, nothing default changes).**
+* `builders.build_lattice_rc(bond_slip=factory, bond_slip_transverse=1e5)`: each bar node gets its own steel node,
+  coincident with its concrete node, joined by ONE `zeroLength` element oriented with `-orient` along the bar: the
+  bond law on local x (bar axis), a linear spring of `bond_slip_transverse` N/mm on local y (no separation).
+  `factory(rebar, trib_length) -> (materials, k0)`; `trib_length` = half of each adjacent bar segment. Supports
+  propagate to the steel nodes and `bond_mass_share` applies, as for the ring (D83). Mutually exclusive with
+  `bond_material`.
+* `materials.bond_slip_mc2010(fc, perimeter, trib_length, tag, elastic=False)`: fib Model Code 2010 Table 6.1-1,
+  deformed bars, pull-out, good bond: tau_max = 2.5 sqrt(fc), (s/s1)^0.4 rise to s1 = 1.0 mm, residual 0.4 tau_max.
+  OpenSees `Hysteretic` holds three points, so the backbone is (0.1 mm, tau(0.1)), (1.0 mm, tau_max),
+  (s3 = 5 mm, 0.4 tau_max): the s1-s2 plateau is dropped and the fall starts at s1; no pinching or damage (the cyclic
+  bond rule is not calibrated — a monotonic tool for now). `elastic=True` gives the initial stiffness as a linear
+  spring for the elastic twin. Force = tau x perimeter x trib_length.
+* `Model.spring_stiffness` records each spring's initial stiffness so `critical_time_step` can size the explicit
+  step from it (a zeroLength has no EA/L, and the old loop skipped zero-length elements silently).
+* `bond_slip_transverse` default 1e5 N/mm, not 1e6: at 1e6 the transverse spring on the light steel node set the time
+  step (3.37 µs); at 1e5 it is still ~1.7x the stiffest bond spring (k0 = 59.5 kN/mm for a No. 3 line) and the step
+  is set by the bar struts on the light steel nodes instead (3.49 µs), as on Aldemir (D74/D87).
+
+**RW2 wiring.** `wall_lattice(bond_slip=True)` with perimeter 2·pi·d per line (every RW2 line is two bars, d from
+half the line area) and fc = 42.8 (web, mean); study registry v7 `--bond mc2010` (choices perfect / mc2010 /
+bond60 / bond70; 'perfect' stays the default). Option B's model: 4,961 -> 8,145 nodes, 22,406 -> 25,590 elements
+(3,184 springs, one per bar node).
+
+**Verification** (option B's model, elastic, same routine as the study runner; detached):
+
+| model | K (kN/mm) | / perfect |
+|---|---|---|
+| perfect bond | 29.202 | 1.0000 |
+| springs x1e3 (axial and transverse) | 29.202 | 1.0000 |
+| springs x1e5 | 29.202 | 1.0000 |
+| MC2010 initial stiffness | 29.167 | 0.9988 |
+
+The limit holds to four figures, the real law can only soften (0.1% uncracked, where the bars carry little force),
+and the run's own elastic twins agree (K/K_perfect = 0.999). Two regression tests in `tests/test_bond.py`
+(topology, and limit + softer-only); the D72 ring's limit test still xfails, as it must. Fixing the test helper
+mattered: it spread its load over every top-row node including the new steel node, which changes the load
+distribution (6 points instead of 5) and read 1.0048x — the wall drives already load concrete nodes only (D85), and so
+does the helper now. Full suite: 59 pass, 1 xfail, the one known D34 failure.
+
+**Run launched** (user's 2.32% target as in D121's plan): option B's exact command plus `--bond mc2010`,
+`2026-11-10_105110_pushover_crushing-solved_mc2010_guniform_m30.5_tb1000_hoopedge_gfcbe195_d2.3224pct`, detached
+(pgid = pid, ppid = 1 verified), dt = 2.79 µs (option B 4.35), about 3.95 M steps.
+
+**Scope.** Bond along the wall's height only: the base row's steel nodes are fixed with the concrete (D83), so slip
+INTO the foundation (strain penetration) is still not modelled — that is a separate spring at the base row, unbuilt.
+The MC2010 parameters are code values, not fitted; RW2's sources print none.

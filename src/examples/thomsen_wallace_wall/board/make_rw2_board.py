@@ -16,7 +16,7 @@ NOW = datetime.datetime.now()
 T0 = datetime.datetime(2026, 9, 20, 17, 44, 35)
 TEST = 163.284
 STATE = {
-    "stamp_note": 'NOTHING RUNNING. Gfc BRACKET FINISHED 10 Nov 05:45 (D122): option B at 100 and 300 N/mm boundary fracture energy, peaks 0.940x and 0.930x against option B 0.938x; every protocol level within 2.2% of option B. The gain over option a (18.75) is already complete at 100 N/mm, so the result does not rest on the derived 195. Perfect-bond test blocked: the bond elements make the wall 1.78x stiffer (D121); a bar-slip spring is proposed.',
+    "stamp_note": 'BOND-SLIP PUSHOVER RUNNING since 10 Nov 10:51 (D123): option B with MC2010 bond-slip springs on every bar node, to 2.32%, detached. The springs pass the limit test (1,000x stiffer = perfect bond to 1.0000; real law 0.999x elastically). Question: is perfect bond why the model is 1.15x the test at 0.75%? Gfc bracket finished 10 Nov 05:45 (D122): the result does not rest on the derived 195 N/mm.',
     "runs": [
         {"key": "uniform", "name": "uniform 30.5 mm grid", "sub": "bars snapped to the grid · grid-mode control",
          "elements": "4,961 nodes · 22,002 elements", "n": 2726277, "color": "var(--uni)",
@@ -133,6 +133,15 @@ for _g, _col, _glob in ((100, "var(--g100)", "2026-11-09_173603_pushover*"), (30
     _r["alive"] = _sp.run(["pgrep", "-f", f"analysis pushover.*--gfc-be {_g} "], capture_output=True).returncode == 0
     GFB.append(_r)
 GF100, GF300 = GFB
+# BOND-SLIP (D123): option B's model with MC2010 bond-slip springs on every bar node, launched 10 Nov 10:51
+BSLIP = {"key": "bslip", "name": "bond-slip · option B with MC2010 bond-slip springs (D123)",
+         "sub": "option B's exact model with one change: every bar node gets its own steel node, coincident with its concrete node and tied to it by a zero-length spring along the bar carrying the fib Model Code 2010 bond-slip law (deformed bars, good bond: 2.5√f'c peak at 1 mm slip), stiff across the bar · pushed to 85.0 mm = 2.32% · launched 10 Nov 10:51, detached",
+         "elements": "8,145 nodes · 25,590 elements (3,184 bond springs)", "color": "var(--bslip)", "glob": "2026-11-10_105110_pushover*",
+         "why": "What it answers: whether perfect bond is why the model is too stiff and strong early (1.15× the test at 0.75%, 1.08× at 1.0%). The springs pass the limit test: made 1,000× stiffer they reproduce perfect bond to 1.0000, and with the real law the uncracked wall is 0.999× perfect bond. Identical to option B until bars carry real force after cracking."}
+BSLIP["dir"], BSLIP["samples"], BSLIP["n"] = console(BSLIP["glob"])
+BSLIP["t0"] = datetime.datetime.strptime(BSLIP["dir"].name[:17], "%Y-%m-%d_%H%M%S")
+BSLIP["done"] = (BSLIP["dir"] / "report.md").exists()
+BSLIP["alive"] = _sp.run(["pgrep", "-f", "--", "--bond mc2010 --progress"], capture_output=True).returncode == 0
 CYCB = {"key": "cycb", "name": "cyclic B · C's model + the confined boundary fracture energy (D119)",
         "sub": "C's exact model (measured inputs, hoops to the edge, iso 0.02, top band 1000, uniform 30.5) plus option B's one number: boundary G<sub>fc</sub> = 195 N/mm · the test's own 8 levels to ±2.32%, 1 cycle each · launched 4 Nov 15:45, detached",
         "elements": "4,961 nodes · 22,406 elements", "color": "var(--cycb)", "glob": "2026-11-04_154539_cyclic*",
@@ -781,6 +790,7 @@ def sw(kind, color):
 CLOUD_LEG = f'<span>{sw("cloud","var(--faint)")}<span><b>test loops</b> — the digitized Fig. 9(b) cyclic record, grey background</span></span>'
 LEGEND_PUSH = (
     '<div class="legend">'
+    + f'<span>{sw("run","var(--bslip)")}<span><b>bond-slip</b> · option B + MC2010 springs · {run_state(BSLIP)}</span></span>'
     + f'<span>{sw("run","var(--g100)")}<span><b>G<sub>fc</sub> 100</b> · option B at 100 N/mm · {run_state(GF100)}</span></span>'
     + f'<span>{sw("run","var(--g300)")}<span><b>G<sub>fc</sub> 300</b> · option B at 300 N/mm · {run_state(GF300)}</span></span>'
     + f'<span>{sw("run","var(--optb)")}<span><b>option B</b> · option a + boundary G<sub>fc</sub> 195 N/mm · {OPTB_STATE}</span></span>'
@@ -813,17 +823,17 @@ html = f'''<title>RW2 Run Board</title>
   --ground:#EEF1F3; --surface:#FFFFFF; --sunken:#E3E8EC; --ink:#171B20; --muted:#5A6470;
   --faint:#87919C; --line:#D5DBE1; --line-strong:#B9C2CB;
   --test:#A63D2F; --test-soft:#A63D2F1A; --gra:#1E5A86; --uni:#2E7D5B; --aydin:#7A6AA6;
-  --run:#B27A19; --run-soft:#B27A191C; --cyc:#0E7490; --b15:#B8457A; --hoop:#7C3AED; --c2:#C026D3; --optb:#B45309; --cycb:#15803D; --g100:#0F766E; --g300:#9F1239; --ok:#1F6E4A; --ok-soft:#1F6E4A18; --warn:#A63D2F;
+  --run:#B27A19; --run-soft:#B27A191C; --cyc:#0E7490; --b15:#B8457A; --hoop:#7C3AED; --c2:#C026D3; --optb:#B45309; --cycb:#15803D; --g100:#0F766E; --g300:#9F1239; --bslip:#1D4ED8; --ok:#1F6E4A; --ok-soft:#1F6E4A18; --warn:#A63D2F;
   --display:"Archivo",-apple-system,BlinkMacSystemFont,sans-serif; --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }}
 @media (prefers-color-scheme:dark){{ :root:not([data-theme="light"]){{
   --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
   --line:#2A333C; --line-strong:#3D4854; --test:#D9705C; --test-soft:#D9705C22; --gra:#6FA8D6; --uni:#63B58E; --aydin:#B0A3D6;
-  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#4ADE80; --g100:#2DD4BF; --g300:#FB7185; }} }}
+  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#4ADE80; --g100:#2DD4BF; --g300:#FB7185; --bslip:#60A5FA; }} }}
 :root[data-theme="dark"]{{
   --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
   --line:#2A333C; --line-strong:#3D4854; --test:#D9705C; --test-soft:#D9705C22; --gra:#6FA8D6; --uni:#63B58E; --aydin:#B0A3D6;
-  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#4ADE80; --g100:#2DD4BF; --g300:#FB7185; }}
+  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#4ADE80; --g100:#2DD4BF; --g300:#FB7185; --bslip:#60A5FA; }}
 *{{box-sizing:border-box}}
 body{{background:var(--ground); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; margin:0}}
 .wrap{{max-width:700px; margin:0 auto; padding:26px 18px 56px; display:flex; flex-direction:column; gap:28px}}
@@ -884,8 +894,9 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
     {cyc_block(CYC2) if not CYC2["done"] else ''}
     {cyc_block(CYC) if CYC["alive"] and not CYC["done"] else ''}
     {''.join(twin_block(r) for r in (OPTB, HOOP, TWIN) if not r['done'])}
+    {twin_block(BSLIP) + vs_best_block(BSLIP, OPTB, 'pushover') if not BSLIP['done'] else ''}
     {''.join(twin_block(r) + vs_best_block(r, OPTB, 'pushover') for r in GFB if not r['done'])}
-    {'' if not all(r['done'] for r in (CYCB, OPTB, HOOP, TWIN, CYC2, GF100, GF300)) else '<div class="gates"><div class="gate"><div><div class="t">Nothing is running</div><div class="d">G<sub>fc</sub> bracket finished 10 Nov 05:45 · the next run awaits your go</div></div><span class="chip todo">idle</span></div></div>'}
+    {'' if not all(r['done'] for r in (CYCB, OPTB, HOOP, TWIN, CYC2, GF100, GF300, BSLIP)) else '<div class="gates"><div class="gate"><div><div class="t">Nothing is running</div><div class="d">G<sub>fc</sub> bracket finished 10 Nov 05:45 · the next run awaits your go</div></div><span class="chip todo">idle</span></div></div>'}
     <div class="tiles">
       <div class="tile"><span class="k">G<sub>fc</sub> bracket · finished 10 Nov</span><span class="v">0.930–0.940 ×</span><span class="s">peak at 100 / 195 / 300 N/mm: 153.5 / 153.2 / 151.9 kN · every level within 2.2% of option B · the gain saturates by 100 N/mm (D122)</span></div>
       <div class="tile"><span class="k">cyclic B · finished 9 Nov</span><span class="v">{CYCB_FIN['peak']/TEST:.3f} ×</span><span class="s">{CYCB_FIN['peak']:.1f} kN at 2.32% · C + boundary G<sub>fc</sub> 195 · per level 1.06 / 1.01 / 0.98 / 0.94 at 1.0 / 1.5 / 2.0 / 2.5% (C: 1.06 / 0.98 / 0.93 / 0.90)</span></div>
@@ -993,7 +1004,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
       <div class="step"><span class="n">next · A</span><span class="w">Monotonic twin of the cyclic<small>143.5 kN = 0.879 × at 0.58%, 1.026 × the cyclic peak; cycling costs ~2% from 34 mm on; same step-down drift as the nominal runs · 9.2 h</small></span>{TWIN_CHIP}</div>
       <div class="step"><span class="n">option B</span><span class="w">Confined boundary fracture energy (D118)<small>REDEFINED 3 Nov: the slope form (0.0245 → 0.033 at residual) was shown inert on option a's end snapshot — one strut of 1,995 sits in the window a slope changes, the two corner struts carrying the toe's −32 kN·m are at strains of 0.06, on the floor under both laws. Instead the boundary grade gets its own compressive fracture energy through the crack-band regularizer: --gfc-be 195 N/mm (the source's −1,280 line over its 229 mm gauge), crushing strain 0.0246 → 0.227, same 0.2 f'c floor. Predicted ≤ 3% on the plateau. RESULT (4 Nov, 9.4 h): 153.2 kN = 0.938 ×, +3 to +7% over option a from 1.0% on, the verticals hold their moment to 2.0% — prediction wrong by 2× (D119)</small></span>{OPTB_CHIP}</div>
       <div class="step"><span class="n">bracket</span><span class="w">Boundary G<sub>fc</sub> bracket (D121)<small>option B at 100 and 300 N/mm, two pushovers to 2.32%, 12.2 h. Result: peaks 0.940 / 0.930 × against option B's 0.938 ×, every level within 2.2%: the gain saturates by 100 N/mm and does not rest on the derived 195 (D122)</small></span>{run_chip(GF100)}</div>
-      <div class="step"><span class="n">bond</span><span class="w">Perfect-bond test (D121)<small>elastic check: bond elements give 52.0 kN/mm against 29.2 perfect, 1.78× stiffer, so they cannot test slip softening; pushover not launched. Needs a bar-slip spring at the foundation or coincident-node bond springs (unbuilt)</small></span><span class="chip todo">blocked</span></div>
+      <div class="step"><span class="n">bond</span><span class="w">Perfect-bond test (D121/D123)<small>the old ring bond elements are 1.78× stiffer, so they could not test it (D121). Replaced by coincident zero-length springs with the MC2010 bond-slip law: limit test passed (1.0000), real law 0.999× elastically. Pushover to 2.32% running since 10 Nov 10:51</small></span>{run_chip(BSLIP)}</div>
       <div class="step"><span class="n">cyclic B</span><span class="w">Cyclic twin of option B<small>C's model plus --gfc-be 195: does the +3 to +7% hold under the test's own reversals? Launched 4 Nov 15:45 at 2.32%, 119.7 h. Result: 154.8 kN = 0.948 ×; equal to C through 1.0%, then +3% at 1.5% and +5% at 2.0–2.5%; on the option B push; per level 1.06 / 1.01 / 0.98 / 0.94 at 1.0 / 1.5 / 2.0 / 2.5%; dissipation 0.994 × C (D120)</small></span>{run_chip(CYCB)}</div>
       <div class="step"><span class="n">C</span><span class="w">Cyclic with the toe fix + isotropic hardening<small>the September cyclic plus hoops to the edge (D115) and iso a1 = a3 = 0.02 now applied (D112 fix); the test's 8 levels to ±2.32%, 122.4 h. Result: 146.9 kN = 0.900 ×, 1.08–1.11 × the September cyclic at matched displacement, on top of the option a push; iso alone adds 2–3.5% from 0.9% drift; 0.88 × the test at 68 mm remains (D117) · iso is our assumption: the source steel is kinematic only</small></span>{run_chip(CYC2)}</div>
       <div class="step"><span class="n">option a</span><span class="w">Hoops tied to the edge (D115)<small>A's model with every hoop leg run out to the edge node line, so the corner cover is tied in at the 76 mm hoop pitch; pushed to 2.32%, ~9.5 h. Result: the release is gone, a flat 142–145 kN plateau to 2.32%, +6–7% over A at 34–68 mm — D114 confirmed (D116)</small></span>{HOOP_CHIP}</div>
@@ -1037,7 +1048,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
 <script>
 (function(){{
   var R={json.dumps(REF)}, TEST={TEST};
-  var PUSH={json.dumps([{ "c": r["color"], "pts": [[s[1], s[2]] for s in r["samples"]] } for r in (uni, gra, LIN, HARD, TWIN, HOOP, OPTB, GF100, GF300)])};
+  var PUSH={json.dumps([{ "c": r["color"], "pts": [[s[1], s[2]] for s in r["samples"]] } for r in (uni, gra, LIN, HARD, TWIN, HOOP, OPTB, GF100, GF300, BSLIP)])};
   var CYCR={json.dumps([{ "c": CYC["color"], "pts": [[s[1], s[2]] for s in CYC["samples"]] }, { "c": TWIN["color"], "pts": [[s[1], s[2]] for s in TWIN["samples"]] }, { "c": HOOP["color"], "pts": [[s[1], s[2]] for s in HOOP["samples"]] }, { "c": CYC2["color"], "pts": [[s[1], s[2]] for s in CYC2["samples"]] }, { "c": CYCB["color"], "pts": [[s[1], s[2]] for s in CYCB["samples"]], "live": CYCB["alive"] and not CYCB["done"] }])};
   var LIVE={json.dumps([{ "c": CYC2["color"], "pts": [[s[1], s[2]] for s in CYC2["samples"]], "a": 0.32 }, { "c": CYCB["color"], "pts": [[s[1], s[2]] for s in CYCB["samples"]], "live": CYCB["alive"] and not CYCB["done"] }])};
   function css(v){{return getComputedStyle(document.documentElement).getPropertyValue(v.slice(4,-1)).trim();}}
