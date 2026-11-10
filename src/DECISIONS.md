@@ -4160,3 +4160,79 @@ mechanism stays fixed under cycling with the new law too.
 is kinematic only. Steel rupture is off and the concrete residual is 0.2, so the wall cannot fail: "no level fell
 to 80%" is not a capacity. Bar buckling is not modelled. The P·Δ convention of the test rig (D118 §3) remains
 open and is worth up to 4.3% at 68 mm — about the size of the 6% still missing at the last level.
+
+### D121 — 2026-11-09 — RW2 perfect-bond test, step 1: the existing bond elements make RW2 1.78× STIFFER elastically, so they cannot test the hypothesis (slip softening the early response); the 50 h bond pushover is NOT launched. Gfc bracket (100 / 300 N/mm) launched in parallel
+
+**Context.** After D120 the remaining RW2 shape error is early over-stiffness/strength (1.25–1.44× the test at the
+0.5% level, 1.07–1.16× at 0.75%) against 0.94× at 2.5%. User order: (1) test the perfect-bond assumption,
+(2) bracket the derived boundary Gfc. Agreed plan: a minutes-long elastic check first, then a bond pushover only if
+the bond elements do not add stiffness on their own.
+
+**Elastic check** (option B's model, `--analysis elastic --materials measured --grid uniform --mesh 30.5
+--top-band 1000 --hoop-edge`, `--bond perfect` vs `--bond bond70`):
+
+| model | K_lattice | K_lattice / K_continuum |
+|---|---|---|
+| perfect bond | 29.2 kN/mm | 0.9405 |
+| bond70 (horizon-ring bond struts) | 52.0 kN/mm | 1.6735 |
+
+**K_bond / K_perfect = 1.779.** Same direction as Aldemir's 2.394 (D87): the ring of bond struts around each
+separate steel node is itself a stiff element set, so "adding bond" stiffens the wall. The hypothesis under test
+is the opposite (slip makes the wall softer early), so any bonded pushover would mix the slip effect with a 78%
+stiffness artefact and could not answer it. **Decision: the bond pushover is not launched.** The tools that could
+answer it are both unbuilt: a coincident-node `zeroLength` bond-slip spring per bar node (CLAUDE.md bond history:
+the only form that reduces to perfect bond in the limit), or a strain-penetration (bar-slip) interface at the
+foundation only — the likelier physical source of RW2's early flexibility, since Orakcal & Wallace's Table 1
+separates pedestal movement (column a vs b) from the wall's own deformation.
+
+**Gfc bracket launched** (step 2, independent of step 1): option B's exact command with `--gfc-be 100` and
+`--gfc-be 300`, pushover to 2.3224%, detached (D111; pgid = pid, ppid = 1 verified), run dirs
+`2026-11-09_173603_..._gfcbe100_d2.3224pct` and `2026-11-09_173605_..._gfcbe300_d2.3224pct`, ~9.5 h in parallel.
+With option a (18.75 N/mm, the 250·Gf default) and option B (195) that gives four points of peak and per-level
+response against Gfc.
+
+### D122 — 2026-11-10 — The boundary Gfc bracket: option B's gain SATURATES by 100 N/mm. At 100 / 195 / 300 N/mm the peaks are 0.940 / 0.938 / 0.930× the test and every protocol level agrees within 2.2%, so the 0.938× does not rest on the derived 195 N/mm
+
+**Runs** (D121's launch, option B's exact command with `--gfc-be 100` / `--gfc-be 300`, pushover to 2.3224%, run in
+parallel, detached): `2026-11-09_173603_..._gfcbe100_d2.3224pct` (43,811 s) and `2026-11-09_173605_..._gfcbe300_d2.3224pct`
+(43,881 s), 2,534,620 explicit steps each, both converged. Parallel cost ~60 steps/s each against option B's 75 alone.
+
+**Headline (5 ms smoothed):**
+
+| boundary Gfc (N/mm) | run | peak (kN) | peak / test | drift at peak | end (85 mm) |
+|---|---|---|---|---|---|
+| 18.75 (250·Gf default) | option a (D116) | 144.8 | 0.887 | 2.32% | 144.8 |
+| 100 | bracket | 153.5 | 0.940 | 2.25% (flat 1.93–2.32%) | 153.2 |
+| 195 (derived, D118) | option B (D119) | 153.2 | 0.938 | 2.01% | 150.5 |
+| 300 | bracket | 151.9 | 0.930 | 1.54% (flat 1.39–1.54%) | 150.4 |
+
+Raw maxima 169.3 / 161.2 kN are ringing (1.103 / 1.061× the smoothed peak); ascending residuals 0.8% / 0.9% of peak.
+
+**Per protocol level** (value at each level's applied positive peak, 5 ms smoothed; option a and option B recomputed by
+the same script, option B reproduces D119's table to 0.1 kN; test at the flexural displacement, D118):
+
+| level | applied mm | test | 18.75 | 100 | 195 | 300 | 100 / 195 | 300 / 195 |
+|---|---|---|---|---|---|---|---|---|
+| 0.75% | 24.5 | 126.4 | 144.0 | 144.7 | 144.7 | 144.8 | 1.000 | 1.000 |
+| 1.0% | 33.1 | 136.6 | 142.7 | 147.0 | 147.1 | 147.1 | 0.999 | 1.000 |
+| 1.5% | 50.6 | 147.5 | 142.9 | 151.0 | 151.1 | 151.1 | 0.999 | 1.000 |
+| 2.0% | 67.9 | 154.9 | 142.3 | 151.9 | 152.1 | 148.8 | 0.998 | 0.978 |
+| 2.5% | 85.0 | 163.8 | 144.8 | 153.2 | 150.5 | 150.4 | 1.018 | 0.999 |
+
+**Reading.** The response is a step function of Gfc, not a slope: the entire lift over option a (+3 to +7% from the
+1.0% level on) is present at 100 N/mm, and 100 → 195 → 300 moves no level by more than 2.2%, in no consistent
+direction (300 is 2.2% LOW at 2.0%; 100 is 1.8% HIGH at 2.5%). That spread is inside the ±3% run-to-run scatter
+measured on other cells (D64/D97), so it is not a trend. Mechanism, consistent with D119: what matters is whether the
+boundary struts' crushing strain is pushed far past the strains the toe actually reaches. At 18.75 N/mm the crushing
+strain (8·εc0 floor = 0.0246) is inside that range and the two corner struts hit the 0.2 f'c floor; at 100 N/mm and up
+it is well beyond it (εu ∝ Gfc/L, already ~0.12 at 100), so the strut never reaches the floor and further Gfc buys nothing.
+
+**Consequence for the thesis.** D120's 0.948× cyclic result and D119's 0.938× pushover were open to the objection that
+they rest on one derived number. They do not: the requirement is only "the confined boundary does not crush to the
+residual floor within 2.3% drift", which any Gfc from ~100 N/mm up satisfies. The value 195 stays (it is the source's
+own line over its gauge); the sensitivity is now measured. The threshold between 18.75 and 100 is not located — not
+needed for the claim.
+
+**Limits.** Monotonic only (D120 showed cyclic tips sit on the option B push). No failure switch, so no capacity. The
+remaining shape error (early over-stiffness, 1.08–1.15× at 0.75–1.0%) is untouched by Gfc, as expected — it is the
+target of the perfect-bond question, blocked at D121 pending a bar-slip spring.

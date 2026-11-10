@@ -974,7 +974,15 @@ the thin-nonlinear-beam lattice instability, D34).
   tips on the option B push (0.99–1.02×). Per protocol level 1.06 / 1.01 / 0.98 / 0.94× at 1.0 / 1.5 / 2.0 /
   2.5% (C 0.90 at 2.5%). Dissipation 0.994× C on the same cycle definition: strength, not loop width. Smoothed
   matched-displacement 1.010 / 0.961 / 0.927 at 34/51/68 mm (the report's raw window reads high, D110).
-  `board/strain_viewer.py` reads the snapshots by mmap. Gfc sensitivity unmeasured; no capacity.
+  `board/strain_viewer.py` reads the snapshots by mmap. Gfc sensitivity measured in D122; no capacity.
+
+- RW2 BOND CHECK + Gfc BRACKET (D121/D122, 2026-11-09/10): the existing bond elements (`--bond bond70`, horizon ring
+  of FULL-AREA concrete-law struts) make RW2 **1.78× stiffer** elastically (52.0 vs 29.2 kN/mm) — a second lattice on
+  every bar line, not slip — so they cannot test the perfect-bond assumption; the bond pushover was NOT run. A
+  coincident-node zeroLength bond-slip spring (MC2010 law, bar-axis only) is the proposed replacement, unbuilt.
+  Gfc bracket (option B at 100 / 300 N/mm): peaks **0.940 / 0.930×** against option B's 0.938×, every level within
+  2.2% of option B; the whole lift over option a (18.75) is present at 100 N/mm. The result does NOT rest on the
+  derived 195 N/mm — only on the boundary not crushing to the 0.2 f'c floor within 2.3% drift.
 
 Not yet: the aydin_aldemir_wall replica bond run (staged: `preflight.py --bond --explicit`, then
 `run.py --elastic --bond`, then `run.py --drift 0.0025 --bond --explicit`), and its

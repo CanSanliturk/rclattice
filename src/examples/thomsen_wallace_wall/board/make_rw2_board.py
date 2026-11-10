@@ -16,7 +16,7 @@ NOW = datetime.datetime.now()
 T0 = datetime.datetime(2026, 9, 20, 17, 44, 35)
 TEST = 163.284
 STATE = {
-    "stamp_note": 'CYCLIC B FINISHED 9 Nov (119.7 h, converged to ±2.32%): 154.8 kN smoothed = 0.948x the test, the best RW2 number. Option B\'s gain survives cycling: equal to C through the 1.0% level, then +3% at 1.5% and +5% at 2.0 and 2.5%; per level 1.06 / 1.01 / 0.98 / 0.94 at 1.0 / 1.5 / 2.0 / 2.5% (D120). Nothing is running.',
+    "stamp_note": 'NOTHING RUNNING. Gfc BRACKET FINISHED 10 Nov 05:45 (D122): option B at 100 and 300 N/mm boundary fracture energy, peaks 0.940x and 0.930x against option B 0.938x; every protocol level within 2.2% of option B. The gain over option a (18.75) is already complete at 100 N/mm, so the result does not rest on the derived 195. Perfect-bond test blocked: the bond elements make the wall 1.78x stiffer (D121); a bar-slip spring is proposed.',
     "runs": [
         {"key": "uniform", "name": "uniform 30.5 mm grid", "sub": "bars snapped to the grid · grid-mode control",
          "elements": "4,961 nodes · 22,002 elements", "n": 2726277, "color": "var(--uni)",
@@ -120,6 +120,19 @@ OPTB["dir"], OPTB["samples"], OPTB["n"] = console(OPTB["glob"])
 OPTB["t0"] = datetime.datetime.strptime(OPTB["dir"].name[:17], "%Y-%m-%d_%H%M%S")
 OPTB["done"] = (OPTB["dir"] / "report.md").exists()
 OPTB["alive"] = _sp.run(["pgrep", "-f", "analysis pushover.*--gfc-be 195"], capture_output=True).returncode == 0
+# Gfc BRACKET (D121): option B's exact command with the boundary Gfc at 100 and 300 N/mm, launched 9 Nov 17:36
+GFB = []
+for _g, _col, _glob in ((100, "var(--g100)", "2026-11-09_173603_pushover*"), (300, "var(--g300)", "2026-11-09_173605_pushover*")):
+    _r = {"key": f"gfc{_g}", "name": f"G<sub>fc</sub> {_g} · fracture-energy bracket (D121)",
+          "sub": f"option B's exact model with one number changed: the confined boundary grade's compressive fracture energy at {_g} N/mm instead of 195 · pushed to 85.0 mm = 2.32% · launched 9 Nov 17:36, detached, in parallel with its twin",
+          "elements": "4,961 nodes · 22,406 elements", "color": _col, "glob": _glob,
+          "why": f"What it answers: how much of option B's gain over option a (18.75 N/mm) depends on the derived 195 N/mm. With option a and option B this is one of four points on peak and per-level response against G<sub>fc</sub>."}
+    _r["dir"], _r["samples"], _r["n"] = console(_r["glob"])
+    _r["t0"] = datetime.datetime.strptime(_r["dir"].name[:17], "%Y-%m-%d_%H%M%S")
+    _r["done"] = (_r["dir"] / "report.md").exists()
+    _r["alive"] = _sp.run(["pgrep", "-f", f"analysis pushover.*--gfc-be {_g} "], capture_output=True).returncode == 0
+    GFB.append(_r)
+GF100, GF300 = GFB
 CYCB = {"key": "cycb", "name": "cyclic B · C's model + the confined boundary fracture energy (D119)",
         "sub": "C's exact model (measured inputs, hoops to the edge, iso 0.02, top band 1000, uniform 30.5) plus option B's one number: boundary G<sub>fc</sub> = 195 N/mm · the test's own 8 levels to ±2.32%, 1 cycle each · launched 4 Nov 15:45, detached",
         "elements": "4,961 nodes · 22,406 elements", "color": "var(--cycb)", "glob": "2026-11-04_154539_cyclic*",
@@ -725,6 +738,34 @@ def cycb_finished_block(r, f):
       {f'<img src="{f["fig_comparison"]}" alt="cyclic B loops over the digitized Fig. 9(b) record, its envelope and Aydin" style="border-radius:6px;border:1px solid var(--line)">' if f.get("fig_comparison") else ""}
     </article>'''
 
+# Gfc BRACKET (D122): 5 ms smoothed, value at each level's applied +peak (option a and option B recomputed the
+# same way; option B reproduces D119 to 0.1 kN)
+GFB_FIN = {"levels": [("0.75%", 24.5, 126.4, 144.0, 144.7, 144.7, 144.8), ("1.0%", 33.1, 136.6, 142.7, 147.0, 147.1, 147.1),
+                      ("1.5%", 50.6, 147.5, 142.9, 151.0, 151.1, 151.1), ("2.0%", 67.9, 154.9, 142.3, 151.9, 152.1, 148.8),
+                      ("2.5%", 85.0, 163.8, 144.8, 153.2, 150.5, 150.4)],
+           "peaks": [("option a", 18.75, 144.8, 2.322), ("G<sub>fc</sub> 100", 100, 153.5, 2.253), ("option B", 195, 153.2, 2.012), ("G<sub>fc</sub> 300", 300, 151.9, 1.538)],
+           "hours": 43881 / 3600, "raw": (169.3, 161.2), "resid": (0.8, 0.9)}
+
+def bracket_finished_block(f):
+    lv = "".join(f"<tr><td>{n}</td><td>{ua:.1f}</td><td>{t:.1f}</td><td>{a:.1f}</td><td>{g1:.1f}</td><td>{b:.1f}</td><td>{g3:.1f}</td>"
+                 f"<td class='hi'>{g1/b:.3f}</td><td class='hi'>{g3/b:.3f}</td><td>{g1/t:.3f}</td><td>{g3/t:.3f}</td></tr>"
+                 for n, ua, t, a, g1, b, g3 in f["levels"])
+    pk = "".join(f"<tr><td>{n}</td><td>{g:g}</td><td>{v:.1f}</td><td class='hi'>{v/TEST:.3f}</td><td>{d:.2f}%</td></tr>" for n, g, v, d in f["peaks"])
+    return f'''
+    <article class="run" style="--c:var(--g100)">
+      <header class="run-h">
+        <div><div class="run-name">G<sub>fc</sub> bracket · 100 and 300 N/mm (D122)</div><div class="run-sub">option B's exact model with the confined boundary's compressive fracture energy at 100 and 300 N/mm instead of 195 · two pushovers to 2.32%, launched 9 Nov 17:36, detached, in parallel · 4,961 nodes · 22,406 elements</div></div>
+        <span class="chip ok"><i></i>finished · {f['hours']:.1f} h</span>
+      </header>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+      <h3>peak, 5 ms smoothed, against G<sub>fc</sub></h3>
+      <div class="scroll"><table><thead><tr><th>run</th><th>G<sub>fc</sub>, N/mm</th><th>peak, kN</th><th>/ test</th><th>at drift</th></tr></thead><tbody>{pk}</tbody></table></div>
+      <h3>per protocol level, 5 ms smoothed (record on its flexural axis, D118)</h3>
+      <div class="scroll"><table><thead><tr><th>level</th><th>applied mm</th><th>test</th><th>18.75 (a)</th><th>100</th><th>195 (B)</th><th>300</th><th>100 / B</th><th>300 / B</th><th>100 / test</th><th>300 / test</th></tr></thead><tbody>{lv}</tbody></table></div>
+      <p><b>The gain saturates by 100 N/mm.</b> Going from 18.75 to 100 N/mm gives the whole of option B's lift over option a (+3 to +7% from the 1.0% level on). From 100 to 300 N/mm every level moves by at most 2.2% and in no consistent direction: 300 N/mm is 2.2% below option B at 2.0%, and 100 N/mm is 1.8% above it at 2.5%. Peaks are 0.940 / 0.938 / 0.930 × the test at 100 / 195 / 300. So the 0.938 × result does not rest on the derived 195 N/mm: any value from 100 to 300 gives the same answer within run-to-run scatter.</p>
+      <p>Raw maxima {f['raw'][0]:.1f} / {f['raw'][1]:.1f} kN are ringing; ascending-branch residuals {f['resid'][0]:.1f}% / {f['resid'][1]:.1f}% of peak. Both converged to 2.32%. No failure switch, so no capacity.</p>
+    </article>'''
+
 def sw(kind, color):
     if kind == "run":
         return f'<svg width="34" height="12" viewBox="0 0 34 12"><line x1="1" y1="6" x2="33" y2="6" stroke="{color}" stroke-width="2.2"/><circle cx="8" cy="6" r="3" fill="{color}"/><circle cx="26" cy="6" r="3" fill="{color}"/></svg>'
@@ -740,6 +781,8 @@ def sw(kind, color):
 CLOUD_LEG = f'<span>{sw("cloud","var(--faint)")}<span><b>test loops</b> — the digitized Fig. 9(b) cyclic record, grey background</span></span>'
 LEGEND_PUSH = (
     '<div class="legend">'
+    + f'<span>{sw("run","var(--g100)")}<span><b>G<sub>fc</sub> 100</b> · option B at 100 N/mm · {run_state(GF100)}</span></span>'
+    + f'<span>{sw("run","var(--g300)")}<span><b>G<sub>fc</sub> 300</b> · option B at 300 N/mm · {run_state(GF300)}</span></span>'
     + f'<span>{sw("run","var(--optb)")}<span><b>option B</b> · option a + boundary G<sub>fc</sub> 195 N/mm · {OPTB_STATE}</span></span>'
     + f'<span>{sw("run","var(--hoop)")}<span><b>option a</b> · twin + hoops tied to the edge · {HOOP_STATE}</span></span>'
     + f'<span>{sw("run","var(--ink)")}<span><b>pushover twin of the cyclic</b> · measured inputs · {TWIN_STATE}</span></span>'
@@ -770,17 +813,17 @@ html = f'''<title>RW2 Run Board</title>
   --ground:#EEF1F3; --surface:#FFFFFF; --sunken:#E3E8EC; --ink:#171B20; --muted:#5A6470;
   --faint:#87919C; --line:#D5DBE1; --line-strong:#B9C2CB;
   --test:#A63D2F; --test-soft:#A63D2F1A; --gra:#1E5A86; --uni:#2E7D5B; --aydin:#7A6AA6;
-  --run:#B27A19; --run-soft:#B27A191C; --cyc:#0E7490; --b15:#B8457A; --hoop:#7C3AED; --c2:#C026D3; --optb:#B45309; --cycb:#15803D; --ok:#1F6E4A; --ok-soft:#1F6E4A18; --warn:#A63D2F;
+  --run:#B27A19; --run-soft:#B27A191C; --cyc:#0E7490; --b15:#B8457A; --hoop:#7C3AED; --c2:#C026D3; --optb:#B45309; --cycb:#15803D; --g100:#0F766E; --g300:#9F1239; --ok:#1F6E4A; --ok-soft:#1F6E4A18; --warn:#A63D2F;
   --display:"Archivo",-apple-system,BlinkMacSystemFont,sans-serif; --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }}
 @media (prefers-color-scheme:dark){{ :root:not([data-theme="light"]){{
   --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
   --line:#2A333C; --line-strong:#3D4854; --test:#D9705C; --test-soft:#D9705C22; --gra:#6FA8D6; --uni:#63B58E; --aydin:#B0A3D6;
-  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#4ADE80; }} }}
+  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#4ADE80; --g100:#2DD4BF; --g300:#FB7185; }} }}
 :root[data-theme="dark"]{{
   --ground:#101418; --surface:#181E24; --sunken:#1F262E; --ink:#E6EAEE; --muted:#98A2AD; --faint:#6C7681;
   --line:#2A333C; --line-strong:#3D4854; --test:#D9705C; --test-soft:#D9705C22; --gra:#6FA8D6; --uni:#63B58E; --aydin:#B0A3D6;
-  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#4ADE80; }}
+  --run:#D6A64A; --run-soft:#D6A64A22; --ok:#5DB58A; --ok-soft:#5DB58A1E; --warn:#D9705C; --cyc:#4FB3CC; --b15:#E08AB0; --hoop:#A78BFA; --c2:#E879F9; --optb:#F59E0B; --cycb:#4ADE80; --g100:#2DD4BF; --g300:#FB7185; }}
 *{{box-sizing:border-box}}
 body{{background:var(--ground); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; margin:0}}
 .wrap{{max-width:700px; margin:0 auto; padding:26px 18px 56px; display:flex; flex-direction:column; gap:28px}}
@@ -841,8 +884,10 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
     {cyc_block(CYC2) if not CYC2["done"] else ''}
     {cyc_block(CYC) if CYC["alive"] and not CYC["done"] else ''}
     {''.join(twin_block(r) for r in (OPTB, HOOP, TWIN) if not r['done'])}
-    {'' if not all(r['done'] for r in (CYCB, OPTB, HOOP, TWIN, CYC2)) else '<div class="gates"><div class="gate"><div><div class="t">Nothing is running</div><div class="d">cyclic B finished 9 Nov · the next run awaits your go</div></div><span class="chip todo">idle</span></div></div>'}
+    {''.join(twin_block(r) + vs_best_block(r, OPTB, 'pushover') for r in GFB if not r['done'])}
+    {'' if not all(r['done'] for r in (CYCB, OPTB, HOOP, TWIN, CYC2, GF100, GF300)) else '<div class="gates"><div class="gate"><div><div class="t">Nothing is running</div><div class="d">G<sub>fc</sub> bracket finished 10 Nov 05:45 · the next run awaits your go</div></div><span class="chip todo">idle</span></div></div>'}
     <div class="tiles">
+      <div class="tile"><span class="k">G<sub>fc</sub> bracket · finished 10 Nov</span><span class="v">0.930–0.940 ×</span><span class="s">peak at 100 / 195 / 300 N/mm: 153.5 / 153.2 / 151.9 kN · every level within 2.2% of option B · the gain saturates by 100 N/mm (D122)</span></div>
       <div class="tile"><span class="k">cyclic B · finished 9 Nov</span><span class="v">{CYCB_FIN['peak']/TEST:.3f} ×</span><span class="s">{CYCB_FIN['peak']:.1f} kN at 2.32% · C + boundary G<sub>fc</sub> 195 · per level 1.06 / 1.01 / 0.98 / 0.94 at 1.0 / 1.5 / 2.0 / 2.5% (C: 1.06 / 0.98 / 0.93 / 0.90)</span></div>
       <div class="tile"><span class="k">option B · finished 4 Nov</span><span class="v">{OPTB_FIN['peak']/TEST:.3f} ×</span><span class="s">{OPTB_FIN['peak']:.1f} kN at 2.0% · boundary G<sub>fc</sub> 195 · per level 1.08 / 1.02 / 0.98 / 0.92 at 1.0 / 1.5 / 2.0 / 2.5% (option a: 0.887 ×)</span></div>
       <div class="tile"><span class="k">C · cyclic · finished 27 Oct</span><span class="v">{CYC2_FIN['peak']/TEST:.3f} ×</span><span class="s">{CYC2_FIN['peak']:.1f} kN, flat 0.66–2.32% · toe fix + iso 0.02 (Sep cyclic: {CYC_FIN['peak']/TEST:.3f} ×)</span></div>
@@ -877,6 +922,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
 
   <section class="sect">
     <h2>Finished runs</h2>
+    {bracket_finished_block(GFB_FIN) if all(r['done'] for r in GFB) else ''}
     {cycb_finished_block(CYCB, CYCB_FIN) if CYCB['done'] else ''}
     {optb_finished_block(OPTB, OPTB_FIN) if OPTB['done'] else ''}
     {c2_finished_block(CYC2, CYC2_FIN) if CYC2['done'] else ''}
@@ -946,6 +992,8 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
       <div class="step"><span class="n">stage 4</span><span class="w">Cyclic, measured inputs<small>coupon f<sub>y</sub> 434/448, kinematic b 0.02, confined boundary f'c 47.6, the test's own 8 levels to ±2.32% · 0.857 ×, 123.7 h (D113). Replaced the b 0.015 / invented-ladder plan; --steel-iso was inert (D112)</small></span><span class="chip ok"><i></i>done</span></div>
       <div class="step"><span class="n">next · A</span><span class="w">Monotonic twin of the cyclic<small>143.5 kN = 0.879 × at 0.58%, 1.026 × the cyclic peak; cycling costs ~2% from 34 mm on; same step-down drift as the nominal runs · 9.2 h</small></span>{TWIN_CHIP}</div>
       <div class="step"><span class="n">option B</span><span class="w">Confined boundary fracture energy (D118)<small>REDEFINED 3 Nov: the slope form (0.0245 → 0.033 at residual) was shown inert on option a's end snapshot — one strut of 1,995 sits in the window a slope changes, the two corner struts carrying the toe's −32 kN·m are at strains of 0.06, on the floor under both laws. Instead the boundary grade gets its own compressive fracture energy through the crack-band regularizer: --gfc-be 195 N/mm (the source's −1,280 line over its 229 mm gauge), crushing strain 0.0246 → 0.227, same 0.2 f'c floor. Predicted ≤ 3% on the plateau. RESULT (4 Nov, 9.4 h): 153.2 kN = 0.938 ×, +3 to +7% over option a from 1.0% on, the verticals hold their moment to 2.0% — prediction wrong by 2× (D119)</small></span>{OPTB_CHIP}</div>
+      <div class="step"><span class="n">bracket</span><span class="w">Boundary G<sub>fc</sub> bracket (D121)<small>option B at 100 and 300 N/mm, two pushovers to 2.32%, 12.2 h. Result: peaks 0.940 / 0.930 × against option B's 0.938 ×, every level within 2.2%: the gain saturates by 100 N/mm and does not rest on the derived 195 (D122)</small></span>{run_chip(GF100)}</div>
+      <div class="step"><span class="n">bond</span><span class="w">Perfect-bond test (D121)<small>elastic check: bond elements give 52.0 kN/mm against 29.2 perfect, 1.78× stiffer, so they cannot test slip softening; pushover not launched. Needs a bar-slip spring at the foundation or coincident-node bond springs (unbuilt)</small></span><span class="chip todo">blocked</span></div>
       <div class="step"><span class="n">cyclic B</span><span class="w">Cyclic twin of option B<small>C's model plus --gfc-be 195: does the +3 to +7% hold under the test's own reversals? Launched 4 Nov 15:45 at 2.32%, 119.7 h. Result: 154.8 kN = 0.948 ×; equal to C through 1.0%, then +3% at 1.5% and +5% at 2.0–2.5%; on the option B push; per level 1.06 / 1.01 / 0.98 / 0.94 at 1.0 / 1.5 / 2.0 / 2.5%; dissipation 0.994 × C (D120)</small></span>{run_chip(CYCB)}</div>
       <div class="step"><span class="n">C</span><span class="w">Cyclic with the toe fix + isotropic hardening<small>the September cyclic plus hoops to the edge (D115) and iso a1 = a3 = 0.02 now applied (D112 fix); the test's 8 levels to ±2.32%, 122.4 h. Result: 146.9 kN = 0.900 ×, 1.08–1.11 × the September cyclic at matched displacement, on top of the option a push; iso alone adds 2–3.5% from 0.9% drift; 0.88 × the test at 68 mm remains (D117) · iso is our assumption: the source steel is kinematic only</small></span>{run_chip(CYC2)}</div>
       <div class="step"><span class="n">option a</span><span class="w">Hoops tied to the edge (D115)<small>A's model with every hoop leg run out to the edge node line, so the corner cover is tied in at the 76 mm hoop pitch; pushed to 2.32%, ~9.5 h. Result: the release is gone, a flat 142–145 kN plateau to 2.32%, +6–7% over A at 34–68 mm — D114 confirmed (D116)</small></span>{HOOP_CHIP}</div>
@@ -989,7 +1037,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
 <script>
 (function(){{
   var R={json.dumps(REF)}, TEST={TEST};
-  var PUSH={json.dumps([{ "c": r["color"], "pts": [[s[1], s[2]] for s in r["samples"]] } for r in (uni, gra, LIN, HARD, TWIN, HOOP, OPTB)])};
+  var PUSH={json.dumps([{ "c": r["color"], "pts": [[s[1], s[2]] for s in r["samples"]] } for r in (uni, gra, LIN, HARD, TWIN, HOOP, OPTB, GF100, GF300)])};
   var CYCR={json.dumps([{ "c": CYC["color"], "pts": [[s[1], s[2]] for s in CYC["samples"]] }, { "c": TWIN["color"], "pts": [[s[1], s[2]] for s in TWIN["samples"]] }, { "c": HOOP["color"], "pts": [[s[1], s[2]] for s in HOOP["samples"]] }, { "c": CYC2["color"], "pts": [[s[1], s[2]] for s in CYC2["samples"]] }, { "c": CYCB["color"], "pts": [[s[1], s[2]] for s in CYCB["samples"]], "live": CYCB["alive"] and not CYCB["done"] }])};
   var LIVE={json.dumps([{ "c": CYC2["color"], "pts": [[s[1], s[2]] for s in CYC2["samples"]], "a": 0.32 }, { "c": CYCB["color"], "pts": [[s[1], s[2]] for s in CYCB["samples"]], "live": CYCB["alive"] and not CYCB["done"] }])};
   function css(v){{return getComputedStyle(document.documentElement).getPropertyValue(v.slice(4,-1)).trim();}}
