@@ -991,6 +991,14 @@ the thin-nonlinear-beam lattice instability, D34).
   uncracked. `Model.spring_stiffness` feeds `critical_time_step`. RW2 `--bond mc2010` (schema v7). Slip INTO the
   foundation is still not modelled. RW2 bond-slip pushover (option B + springs, 2.32%) launched 2026-11-10 10:51.
 
+- RW2 BOND-SLIP RESULT (D124, 2026-11-11): 18.9 h, converged, smoothed peak **151.5 kN = 0.928×** (option B 0.938×).
+  **Perfect bond is NOT why the early levels over-read the test:** per level bond-slip/option B = 0.982 / 1.009 /
+  1.004 / 0.999 at 0.5 / 0.75 / 1.0 / 1.5%, and the vertical bars never slip past 0.26 mm (none near the 1 mm peak).
+  Two late releases (48 → 53 mm and 83.6 → 83.8 mm; 0.937 / 0.960× option B at 2.0 / 2.5%) are the HOOPS slipping
+  at the compressed corner — 10.7 mm at the `--hoop-edge` node (1220, 30.5) — i.e. D114's corner mechanism reopened.
+  A straight-bar pull-out law on hoop legs is an artefact (real hoops are anchored by bends and hooks); if bond is
+  revisited, springs on longitudinal bars only, plus a base-row strain-penetration spring (still unbuilt).
+
 Not yet: the aydin_aldemir_wall replica bond run (staged: `preflight.py --bond --explicit`, then
 `run.py --elastic --bond`, then `run.py --drift 0.0025 --bond --explicit`), and its
 cyclic/gauge/replot/compare scripts; the WSH3 cyclic run itself (staged: `cyclic.py --drift 0.0102 --gf-factor 2`, and see the

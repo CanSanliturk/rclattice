@@ -16,7 +16,7 @@ NOW = datetime.datetime.now()
 T0 = datetime.datetime(2026, 9, 20, 17, 44, 35)
 TEST = 163.284
 STATE = {
-    "stamp_note": 'BOND-SLIP PUSHOVER RUNNING since 10 Nov 10:51 (D123): option B with MC2010 bond-slip springs on every bar node, to 2.32%, detached. The springs pass the limit test (1,000x stiffer = perfect bond to 1.0000; real law 0.999x elastically). Question: is perfect bond why the model is 1.15x the test at 0.75%? Gfc bracket finished 10 Nov 05:45 (D122): the result does not rest on the derived 195 N/mm.',
+    "stamp_note": 'NOTHING RUNNING. Bond-slip pushover finished 11 Nov 05:45 (D124): 151.5 kN = 0.928x the test; equal to option B within 2% through the 1.5% level, so perfect bond is NOT why the early levels over-read the test. Its two late releases are hoops slipping at the compressed corner (10.7 mm at the edge node), the D114 corner mechanism reopened by a straight-bar bond law on hoop legs. The next run awaits your go.',
     "runs": [
         {"key": "uniform", "name": "uniform 30.5 mm grid", "sub": "bars snapped to the grid · grid-mode control",
          "elements": "4,961 nodes · 22,002 elements", "n": 2726277, "color": "var(--uni)",
@@ -814,6 +814,37 @@ def bracket_finished_block(f):
       <p>Raw maxima {f['raw'][0]:.1f} / {f['raw'][1]:.1f} kN are ringing; ascending-branch residuals {f['resid'][0]:.1f}% / {f['resid'][1]:.1f}% of peak. Both converged to 2.32%. No failure switch, so no capacity.</p>
     </article>'''
 
+# BOND-SLIP pushover (D124): 5 ms smoothed (each run's own window), max inside level +-1.8 mm of the applied
+# displacement (2.5%: 83.2 mm to the end at 85.0)
+BSLIP_FIN = {"levels": [("0.5%", 16.0, 112.1, 142.8, 140.2), ("0.75%", 24.35, 126.4, 145.6, 146.9),
+                        ("1.0%", 32.95, 136.6, 147.8, 148.4), ("1.5%", 50.2, 147.5, 151.4, 151.2),
+                        ("2.0%", 67.2, 154.9, 152.5, 142.8), ("2.5%", 85.0, 163.8, 150.5, 144.5)],
+             "peak": 151.5, "peak_drift": 1.317, "hours": 67986 / 3600, "raw": 169.9, "resid": 1.1}
+
+def bslip_finished_block(f):
+    lv = "".join(f"<tr><td>{n}</td><td>{ua:.2f}</td><td>{t:.1f}</td><td>{b:.1f}</td><td>{s:.1f}</td>"
+                 f"<td class='hi'>{s/b:.3f}</td><td>{b/t:.2f}</td><td>{s/t:.2f}</td></tr>"
+                 for n, ua, t, b, s in f["levels"])
+    return f'''
+    <article class="run" style="--c:var(--bslip)">
+      <header class="run-h">
+        <div><div class="run-name">bond-slip pushover · option B with MC2010 bond-slip springs (D123/D124)</div><div class="run-sub">option B's exact model, every bar node tied to its concrete node by a zero-length spring along the bar carrying the fib Model Code 2010 bond-slip law · pushover to 2.32%, launched 10 Nov 10:51, detached · 8,145 nodes · 25,590 elements (3,184 springs)</div></div>
+        <span class="chip ok"><i></i>finished · {f['hours']:.1f} h</span>
+      </header>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+      <div class="tiles">
+        <div class="tile"><span class="k">peak, 5 ms smoothed</span><span class="v">{f['peak']/TEST:.3f} ×</span><span class="s">{f['peak']:.1f} kN at {f['peak_drift']:.2f}% · option B 0.938 × at 2.01%</span></div>
+        <div class="tile"><span class="k">through the 1.5% level</span><span class="v">0.98–1.01 × B</span><span class="s">bond slip along the height leaves the early response unchanged</span></div>
+        <div class="tile"><span class="k">largest slip, vertical bars</span><span class="v">0.26 mm</span><span class="s">none near the 1 mm peak-bond slip</span></div>
+        <div class="tile"><span class="k">largest slip, hoops</span><span class="v">10.7 mm</span><span class="s">at the compressed corner edge node (1220, 30.5); 5 hoop springs past 1 mm</span></div>
+      </div>
+      <h3>per protocol level, 5 ms smoothed (record on its flexural axis, D118)</h3>
+      <div class="scroll"><table><thead><tr><th>level</th><th>applied mm</th><th>test</th><th>option B</th><th>bond-slip</th><th>bond-slip / B</th><th>B / test</th><th>bond-slip / test</th></tr></thead><tbody>{lv}</tbody></table></div>
+      <p><b>Perfect bond is not why the early levels over-read the test.</b> Through the 1.5% level the bond-slip wall equals option B within 2%, and its ratio to the test stays 1.25 / 1.16 / 1.09 / 1.03 × at 0.5 / 0.75 / 1.0 / 1.5%. The vertical bars never slip more than 0.26 mm.</p>
+      <p><b>Two releases, both at the compressed corner.</b> 151.5 → 123.1 kN between 48.2 and 53.3 mm, then a plateau creeping from 136 to 144 kN; and 144.5 → 134.0 kN at 83.6–83.8 mm. Across the first, the vertical struts lose 48.5 kN·m of base moment. Every large slip is a hoop leg at x = 1037–1220 mm, y = 30–183 mm, the largest at the edge node that the hoop-to-edge fix (D115) ties in, and the 8 struts that crush between snapshots all lie there. So the springs reopened the corner mechanism of D114. A straight-bar pull-out law on hoop legs is a modelling artefact: real hoops are anchored by their bends and hooks.</p>
+      <p>Raw maximum {f['raw']:.1f} kN is ringing; ascending-branch residual {f['resid']:.1f}% of peak. Converged to 2.32%. Slip into the foundation is not modelled. No failure switch, so no capacity.</p>
+    </article>'''
+
 def sw(kind, color):
     if kind == "run":
         return f'<svg width="34" height="12" viewBox="0 0 34 12"><line x1="1" y1="6" x2="33" y2="6" stroke="{color}" stroke-width="2.2"/><circle cx="8" cy="6" r="3" fill="{color}"/><circle cx="26" cy="6" r="3" fill="{color}"/></svg>'
@@ -943,8 +974,9 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
     {''.join(twin_block(r) for r in (OPTB, HOOP, TWIN) if not r['done'])}
     {twin_block(BSLIP) + vs_best_block(BSLIP, OPTB, 'pushover') if not BSLIP['done'] else ''}
     {''.join(twin_block(r) + vs_best_block(r, OPTB, 'pushover') for r in GFB if not r['done'])}
-    {'' if not all(r['done'] for r in (CYCB, OPTB, HOOP, TWIN, CYC2, GF100, GF300, BSLIP)) else '<div class="gates"><div class="gate"><div><div class="t">Nothing is running</div><div class="d">G<sub>fc</sub> bracket finished 10 Nov 05:45 · the next run awaits your go</div></div><span class="chip todo">idle</span></div></div>'}
+    {'' if not all(r['done'] for r in (CYCB, OPTB, HOOP, TWIN, CYC2, GF100, GF300, BSLIP)) else '<div class="gates"><div class="gate"><div><div class="t">Nothing is running</div><div class="d">bond-slip pushover finished 11 Nov 05:45 · the next run awaits your go</div></div><span class="chip todo">idle</span></div></div>'}
     <div class="tiles">
+      <div class="tile"><span class="k">bond-slip pushover · finished 11 Nov</span><span class="v">{BSLIP_FIN['peak']/TEST:.3f} ×</span><span class="s">{BSLIP_FIN['peak']:.1f} kN · equal to option B within 2% through the 1.5% level, so perfect bond is not the early over-read · late releases are hoops slipping at the compressed corner (D124)</span></div>
       <div class="tile"><span class="k">G<sub>fc</sub> bracket · finished 10 Nov</span><span class="v">0.930–0.940 ×</span><span class="s">peak at 100 / 195 / 300 N/mm: 153.5 / 153.2 / 151.9 kN · every level within 2.2% of option B · the gain saturates by 100 N/mm (D122)</span></div>
       <div class="tile"><span class="k">cyclic B · finished 9 Nov</span><span class="v">{CYCB_FIN['peak']/TEST:.3f} ×</span><span class="s">{CYCB_FIN['peak']:.1f} kN at 2.32% · C + boundary G<sub>fc</sub> 195 · per level 1.06 / 1.01 / 0.98 / 0.94 at 1.0 / 1.5 / 2.0 / 2.5% (C: 1.06 / 0.98 / 0.93 / 0.90)</span></div>
       <div class="tile"><span class="k">option B · finished 4 Nov</span><span class="v">{OPTB_FIN['peak']/TEST:.3f} ×</span><span class="s">{OPTB_FIN['peak']:.1f} kN at 2.0% · boundary G<sub>fc</sub> 195 · per level 1.08 / 1.02 / 0.98 / 0.92 at 1.0 / 1.5 / 2.0 / 2.5% (option a: 0.887 ×)</span></div>
@@ -980,6 +1012,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
 
   <section class="sect">
     <h2>Finished runs</h2>
+    {bslip_finished_block(BSLIP_FIN) if BSLIP['done'] else ''}
     {bracket_finished_block(GFB_FIN) if all(r['done'] for r in GFB) else ''}
     {cycb_finished_block(CYCB, CYCB_FIN) if CYCB['done'] else ''}
     {optb_finished_block(OPTB, OPTB_FIN) if OPTB['done'] else ''}
@@ -1051,7 +1084,7 @@ footer{{font:12px/1.6 var(--mono); color:var(--faint); border-top:1px solid var(
       <div class="step"><span class="n">next · A</span><span class="w">Monotonic twin of the cyclic<small>143.5 kN = 0.879 × at 0.58%, 1.026 × the cyclic peak; cycling costs ~2% from 34 mm on; same step-down drift as the nominal runs · 9.2 h</small></span>{TWIN_CHIP}</div>
       <div class="step"><span class="n">option B</span><span class="w">Confined boundary fracture energy (D118)<small>REDEFINED 3 Nov: the slope form (0.0245 → 0.033 at residual) was shown inert on option a's end snapshot — one strut of 1,995 sits in the window a slope changes, the two corner struts carrying the toe's −32 kN·m are at strains of 0.06, on the floor under both laws. Instead the boundary grade gets its own compressive fracture energy through the crack-band regularizer: --gfc-be 195 N/mm (the source's −1,280 line over its 229 mm gauge), crushing strain 0.0246 → 0.227, same 0.2 f'c floor. Predicted ≤ 3% on the plateau. RESULT (4 Nov, 9.4 h): 153.2 kN = 0.938 ×, +3 to +7% over option a from 1.0% on, the verticals hold their moment to 2.0% — prediction wrong by 2× (D119)</small></span>{OPTB_CHIP}</div>
       <div class="step"><span class="n">bracket</span><span class="w">Boundary G<sub>fc</sub> bracket (D121)<small>option B at 100 and 300 N/mm, two pushovers to 2.32%, 12.2 h. Result: peaks 0.940 / 0.930 × against option B's 0.938 ×, every level within 2.2%: the gain saturates by 100 N/mm and does not rest on the derived 195 (D122)</small></span>{run_chip(GF100)}</div>
-      <div class="step"><span class="n">bond</span><span class="w">Perfect-bond test (D121/D123)<small>the old ring bond elements are 1.78× stiffer, so they could not test it (D121). Replaced by coincident zero-length springs with the MC2010 bond-slip law: limit test passed (1.0000), real law 0.999× elastically. Pushover to 2.32% running since 10 Nov 10:51</small></span>{run_chip(BSLIP)}</div>
+      <div class="step"><span class="n">bond</span><span class="w">Perfect-bond test (D121/D123)<small>the old ring bond elements are 1.78× stiffer, so they could not test it (D121). Replaced by coincident zero-length springs with the MC2010 bond-slip law: limit test passed (1.0000), real law 0.999× elastically. Pushover to 2.32% finished 11 Nov: equal to option B within 2% through 1.5%, so perfect bond is not the early over-read; late releases are hoops slipping at the compressed corner (D124)</small></span>{run_chip(BSLIP)}</div>
       <div class="step"><span class="n">cyclic B</span><span class="w">Cyclic twin of option B<small>C's model plus --gfc-be 195: does the +3 to +7% hold under the test's own reversals? Launched 4 Nov 15:45 at 2.32%, 119.7 h. Result: 154.8 kN = 0.948 ×; equal to C through 1.0%, then +3% at 1.5% and +5% at 2.0–2.5%; on the option B push; per level 1.06 / 1.01 / 0.98 / 0.94 at 1.0 / 1.5 / 2.0 / 2.5%; dissipation 0.994 × C (D120)</small></span>{run_chip(CYCB)}</div>
       <div class="step"><span class="n">C</span><span class="w">Cyclic with the toe fix + isotropic hardening<small>the September cyclic plus hoops to the edge (D115) and iso a1 = a3 = 0.02 now applied (D112 fix); the test's 8 levels to ±2.32%, 122.4 h. Result: 146.9 kN = 0.900 ×, 1.08–1.11 × the September cyclic at matched displacement, on top of the option a push; iso alone adds 2–3.5% from 0.9% drift; 0.88 × the test at 68 mm remains (D117) · iso is our assumption: the source steel is kinematic only</small></span>{run_chip(CYC2)}</div>
       <div class="step"><span class="n">option a</span><span class="w">Hoops tied to the edge (D115)<small>A's model with every hoop leg run out to the edge node line, so the corner cover is tied in at the 76 mm hoop pitch; pushed to 2.32%, ~9.5 h. Result: the release is gone, a flat 142–145 kN plateau to 2.32%, +6–7% over A at 34–68 mm — D114 confirmed (D116)</small></span>{HOOP_CHIP}</div>

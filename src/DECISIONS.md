@@ -4291,3 +4291,57 @@ does the helper now. Full suite: 59 pass, 1 xfail, the one known D34 failure.
 **Scope.** Bond along the wall's height only: the base row's steel nodes are fixed with the concrete (D83), so slip
 INTO the foundation (strain penetration) is still not modelled — that is a separate spring at the base row, unbuilt.
 The MC2010 parameters are code values, not fitted; RW2's sources print none.
+
+### D124 — 2026-11-11 — RW2 bond-slip pushover: perfect bond is NOT why the early levels over-read the test. Through the 1.5% level the bond-slip wall equals option B within 2% (0.982 / 1.009 / 1.004 / 0.999×); the vertical bars never slip past 0.26 mm. The two late releases are the HOOPS slipping at the compressed corner (10.7 mm at the edge node), i.e. D114's corner mechanism returning, an artefact of putting a straight-bar bond law on hoop legs
+
+**Run.** `2026-11-10_105110_pushover_crushing-solved_mc2010_guniform_m30.5_tb1000_hoopedge_gfcbe195_d2.3224pct`
+(D123): option B's model plus MC2010 bond-slip springs on every bar node, pushed to 2.32%. 3,953,612 steps,
+67,986 s (18.9 h), converged; ascending-branch residual p95 1.1% of peak. Smoothed peak (5 ms, 1,767 samples at
+dt 2.79 µs) **151.5 kN = 0.928×** the test at 1.317% drift (option B 153.2 kN = 0.938× at 2.01%). Raw maximum 169.9 kN
+is ringing (1.121×).
+
+**Per protocol level** (applied displacement, D118; each run's own 5 ms window, maximum inside level ± 1.8 mm; the
+2.5% window is 83.2 mm to the run's end at 85.0):
+
+| level | test | option B | bond-slip | bond-slip / B | B / test | bond-slip / test |
+|---|---|---|---|---|---|---|
+| 0.5% | 112.1 | 142.8 | 140.2 | 0.982 | 1.27 | 1.25 |
+| 0.75% | 126.4 | 145.6 | 146.9 | 1.009 | 1.15 | 1.16 |
+| 1.0% | 136.6 | 147.8 | 148.4 | 1.004 | 1.08 | 1.09 |
+| 1.5% | 147.5 | 151.4 | 151.2 | 0.999 | 1.03 | 1.03 |
+| 2.0% | 154.9 | 152.5 | 142.8 | 0.937 | 0.98 | 0.92 |
+| 2.5% | 163.8 | 150.5 | 144.5 | 0.960 | 0.92 | 0.88 |
+
+**Answer to the perfect-bond question (user order, D121): no.** Up to 1.5% the two curves are the same within
+the run-to-run noise of a cracking lattice, and the early over-read against the test (1.25 / 1.16 / 1.09× at
+0.5 / 0.75 / 1.0%) is unchanged. Bond slip along the height cannot be what makes the model stiff and strong
+early. Slip INTO the foundation (strain penetration) is still not modelled (D123 scope) and remains a candidate,
+as do the test's flexural-vs-applied displacement split (D118) and the measured initial stiffness exceeding the
+uncracked section (D105).
+
+**The releases.** Two sudden drops on the smoothed series: 151.5 kN at 48.2 mm → 123.1 kN at 53.3 mm (then a
+plateau creeping 136 → 144 kN, 0.91–0.96× option B), and 144.5 kN at 83.6 mm → 134.0 kN at 83.8 mm. Across the
+first, the load-path groups move M:vertical 206 → 158 kN·m (−48.5), M:diagonal +27.3, M:rebar −16.7 (49.3 → 55.3 mm):
+the vertical struts of the compressed toe shed moment. Slips on the end snapshot (85.0 mm), split by bar type:
+
+| springs | n | max | p99 | > 1 mm (past peak bond) |
+|---|---|---|---|---|
+| longitudinal | 1,452 | 0.258 mm | 0.089 mm | 0 |
+| stirrup / hoop | 1,732 | 10.654 mm | 0.301 mm | 5 |
+
+Every large slip is a hoop leg at the compressed corner, x = 1037–1220 mm, y = 30–183 mm; the largest, 10.65 mm,
+at the edge node (1220, 30.5), the very node `--hoop-edge` (D115) ties in. On the 25.2 mm snapshot (the run's raw
+peak) the same nodes already lead at 0.6 mm. Eight concrete struts crush between the two snapshots, all at
+x = 1067–1220, y = 46–168 (none on the tension side). So the springs reopened the D114 corner mechanism that D115
+closed: the edge cover node is held to the hoop only through one bond spring, and once that leg passes 1 mm the
+corner pushes out as before. Option B's +3–7% over option a from 1.5% on (D119) is largely what was lost here.
+
+**Reading.** A real hoop is anchored by its bends and 135° hooks around the corner bars, not by bond along a short
+straight leg; the MC2010 pull-out law is for a straight deformed bar. Putting it on the hoop legs, and in
+particular on the edge extension, is a modelling artefact, not a finding about the wall. (Interpretation, not
+measured: anchoring the hoops, i.e. bond springs on longitudinal bars only, should reproduce option B after
+1.5% as well; not run.)
+
+**Status.** The perfect-bond question is answered for bond along the height. The bond-slip library (D123) stays
+as is; if bond is revisited, restrict the springs to longitudinal bars (or give hoop nodes perfect bond) and add a
+base-row strain-penetration spring. No further RW2 run is launched by this entry.
