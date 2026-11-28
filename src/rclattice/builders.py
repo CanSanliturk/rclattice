@@ -596,3 +596,42 @@ def critical_time_step(model: Model, modulus_of: "Callable[[Element], float]") -
     if w_max <= 0.0:
         raise ValueError("no element gave a positive frequency — check masses and areas")
     return 2.0 / w_max, w_max, worst
+
+
+def add_leaning_column(model: Model, *, top_node: int, axial_load: float, base_y: float,
+                       offset: float = 1000.0, ea: float = 1.0e11,
+                       mass: float = 1.0e-6) -> int:
+    """P-delta of a CONSTANT VERTICAL load by a leaning column, leaving the wall's elements alone.
+
+    The usual way to put the second-order moment of a gravity load into a model whose own members
+    are small-displacement (advisor decision 2026-11-26). A pin-ended, axially rigid `corotTruss`
+    stands `offset` mm beside `top_node`, from a pinned base at `base_y` up to the height of
+    `top_node`, carries `axial_load` (N, compression) at its head, and is tied to `top_node` by a
+    rigid horizontal link. When the wall drifts by Delta the leaning column tilts with it, and its
+    compression pushes the wall head sideways by axial_load * Delta / L — the P-delta shear, so the
+    base moment gains axial_load * Delta. The wall keeps its OWN axial load as before; the leaning
+    column's vertical load goes straight to its own base, so nothing is counted twice.
+
+    WHY NOT corotTruss STRUTS EVERYWHERE: on SW-NC-FF that lets the unconfined edge column of the
+    lattice — tied only every 200 mm — bow out once its diagonals crack, a mechanism the
+    small-displacement lattice cannot form and the test did not show at that drift (2026-11-26
+    diagnostic, runs/2026-11-26_diag_corot_0p5).
+
+    The horizontal reaction at the leaning column's base belongs to the base shear: return its node
+    id and add it to the base-reaction set, so the reported base shear stays the ACTUATOR force.
+    `mass` (t) goes on the column head only so that no free DOF is massless.
+    """
+    nid = max(model.nodes) + 1
+    eid = max((e.id for e in model.elements), default=0) + 1
+    tag = max((m.id for m in model.uniaxial_materials), default=0) + 1
+    xt, yt = model.nodes[top_node].coords[:2]
+    base, head = nid, nid + 1
+    model.add_node(base, (xt + offset, base_y))
+    model.add_node(head, (xt + offset, yt))
+    model.uniaxial_materials.append(UniaxialMaterial(tag, "Elastic", (ea,)))
+    model.add_element(eid, "corotTruss", (base, head), (1.0, tag), kind="lean")
+    model.add_element(eid + 1, "Truss", (head, top_node), (1.0, tag), kind="lean")
+    model.supports.append(Support(base, tuple([1] * model.ndf)))
+    model.loads.append(Load(head, (0.0, -float(axial_load)) + (0.0,) * (model.ndf - 2)))
+    model.masses[head] = tuple([float(mass)] * model.ndf)
+    return base

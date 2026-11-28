@@ -51,6 +51,7 @@ from rclattice.opensees import cyclic_protocol, run_cyclic, run_cyclic_dynamic
 
 import gauge
 from build import calibrate, nonlinear_wall_lattice, report_calibration
+from testdata import TENDON_FORCE_KN, TENDON_PDELTA_FACTOR
 from specimen import (
     A_SHEAR, DAMPING_RATIO, EPS, GAUGE_H, GAUGE_Y0, HORIZON, LVDT_ROWS, L_V, LW, MESH, OUT,
     QUASI_STATIC_RATE, SPECIMEN, base_nodes, control_node, gauge_nodes, gauge_probe, lateral_loads, protocol,
@@ -111,14 +112,61 @@ def backbone(disp, shear):
     return pos, neg
 
 
+def attach_leaning_column(model, basis: str = "tendon"):
+    """P-delta by a leaning column (rclattice.builders): the head is tied to the loaded top node
+    nearest the wall axis, the pinned foot sits at the wall base (y = 0) and joins the base-reaction
+    set, so the base shear stays the actuator force. Returns (foot, lean_load_N, y_top, top, n_axial_N).
+
+    basis "gravity": the column carries the wall's whole axial load N, as if it were a dead load.
+    basis "tendon" (D129): what the WSH3-6 tests actually applied. Their axial load came from two
+    external tendons from the wall head to an anchor 600 mm below the foundation top; tilting with
+    the head, they push back with P Dw / (1.132 hF) while their vertical component moves with it, so
+    the base moment gains only 0.116 P Dw (IBK 239 eq. 4.7) — the P-delta of a dead load of 0.116 P.
+    The column therefore carries 0.116 x the tendon force. Self-weight eccentricity is neglected, as
+    in the report. The vertical load is applied at the actuator height, which is where eq. 4.7 takes
+    Dw, so no lever correction is needed. WSH1/2 used an INTERNAL tendon in a duct, which bends
+    with the wall and gives no P-delta at all: not modelled here."""
+    from rclattice.builders import add_leaning_column
+    vert = [ld for ld in model.loads if len(ld.values) > 1 and ld.values[1] < 0.0]
+    n_axial = -sum(ld.values[1] for ld in vert)
+    y_top = max(model.nodes[ld.node].coords[1] for ld in vert)
+    top = min((ld.node for ld in vert if abs(model.nodes[ld.node].coords[1] - y_top) < 1e-6),
+              key=lambda q: abs(model.nodes[q].coords[0]))
+    if basis == "gravity":
+        load = n_axial
+    elif basis == "tendon":
+        if SPECIMEN != "WSH3":
+            raise SystemExit(f"--lean-basis tendon is set up for WSH3 only (its tendon force); "
+                             f"{SPECIMEN} needs its own P")
+        load = TENDON_PDELTA_FACTOR * TENDON_FORCE_KN * 1e3
+    else:
+        raise SystemExit(f"unknown --lean-basis {basis!r}")
+    foot = add_leaning_column(model, top_node=top, axial_load=load, base_y=0.0, offset=1600.0)
+    return foot, load, y_top, top, n_axial
+
+
 def main(*, compression: str = "crushing", drift: float | None = None, mesh_size: float = MESH,
          horizon: float = HORIZON, steps_per_mm: float = 4.0, gf_factor: float = 1.0,
          steel_rupture=None, concrete_residual: float = 0.2,
          solver: str = "dynamic", periods: float | None = None,
          damping: float = DAMPING_RATIO, rate: float = QUASI_STATIC_RATE,
          quasi_static: bool = True, gauge_every: int = 200,
-         draw_model: bool = False) -> None:
+         draw_model: bool = False, corot: bool = False, lean: bool = False,
+         lean_basis: str = "tendon", run_dir: str | None = None) -> None:
+    global OUT
+    if run_dir:
+        # Each run in its OWN directory: the default stem is fixed, so a new run would overwrite
+        # the last one's figures and JSON (runs/README.md).
+        OUT = OUT / "runs" / run_dir
     OUT.mkdir(parents=True, exist_ok=True)
+    if run_dir:
+        import sys
+        (OUT / "command.txt").write_text(" ".join(sys.argv) + "\n")
+    strut_element = "corotTruss" if corot else "Truss"
+    if corot and lean:
+        raise SystemExit("--corot and --lean are two ways to get P-delta; pick one")
+    print(f"strut element: {strut_element}"
+          + (" (large displacement: P-delta included)" if corot else (" (small displacement; P-delta by a leaning column)" if lean else " (small displacement: no P-delta)")))
 
     cal = calibrate(mesh_size=mesh_size, horizon=horizon)
     report_calibration(cal, mesh_size=mesh_size, horizon=horizon)
@@ -128,7 +176,8 @@ def main(*, compression: str = "crushing", drift: float | None = None, mesh_size
     model = nonlinear_wall_lattice(cal.area, mesh_size=mesh_size, horizon=horizon,
                                    compression=compression, gf_factor=gf_factor,
                                    steel_rupture=steel_rupture,
-                                   concrete_residual=concrete_residual)
+                                   concrete_residual=concrete_residual,
+                                   strut_element=strut_element)
     struts = sum(1 for e in model.elements if e.kind not in ("longitudinal", "stirrup"))
     print(f"nonlinear lattice (compression={compression}): {len(model.nodes)} nodes, "
           f"{struts} concrete struts + {len(model.elements) - struts} rebar struts")
@@ -147,6 +196,14 @@ def main(*, compression: str = "crushing", drift: float | None = None, mesh_size
           f"{len(history)} reversals, {path:,.0f} mm of drive path")
 
     ctrl, base = control_node(model), base_nodes(model)
+    lean_load = None
+    if lean:
+        foot, lean_load, y_top, top, n_axial = attach_leaning_column(model, lean_basis)
+        base = list(base) + [foot]
+        print(f"leaning column ({lean_basis} basis): {lean_load / 1e3:.1f} kN at y = {y_top:.0f} mm "
+              + (f"(= {TENDON_PDELTA_FACTOR} x tendon P {TENDON_FORCE_KN:.0f} kN, report eq. 4.7; the wall "
+                 f"itself still carries N = {n_axial / 1e3:.0f} kN) " if lean_basis == "tendon" else "")
+              + f"tied to node {top}, pinned foot node {foot} added to the base-reaction set")
 
     gx, g_rows = gauge_nodes(model)
     probe = (gauge_probe(g_rows), 2)
@@ -269,6 +326,9 @@ def main(*, compression: str = "crushing", drift: float | None = None, mesh_size
         "dynamic_peak_kN": (max(abs(d) for d in res["dynamic"]) / 1e3) if res.get("dynamic") else None,
         "dynamic_share": contam,
         "gauge": gauge.payload(res, gx),
+        "strut_element": strut_element, "pdelta": "corot" if corot else ("lean" if lean else "none"),
+        "lean_basis": lean_basis if lean else None,
+        "lean_load_kN": (lean_load / 1e3) if lean_load is not None else None,
         "converged": res["converged"], "steps": res.get("steps"), "elapsed_s": elapsed,
     }))
     print(f"saved raw response to {datapath}")
@@ -378,6 +438,18 @@ if __name__ == "__main__":
                    help="skip the inertia+damping measurement")
     p.add_argument("--draw", dest="draw_model", action="store_true",
                    help="also save the analysis-model lattice figure before the run starts")
+    p.add_argument("--corot", action="store_true",
+                   help="corotTruss struts (large displacement), so the axial load produces P-delta. "
+                        "Default off = the small-displacement Truss of every earlier run")
+    p.add_argument("--lean", action="store_true",
+                   help="P-delta of the constant axial load by a leaning column; the lattice keeps its "
+                        "small-displacement Truss struts (see rclattice.builders.add_leaning_column)")
+    p.add_argument("--lean-basis", choices=("tendon", "gravity"), default="tendon",
+                   help="what the leaning column carries: 'tendon' (default) = 0.116 x the tendon force, "
+                        "the P-delta the test's external tendons actually produced (IBK 239 eq. 4.7, "
+                        "D129); 'gravity' = the whole axial load as a dead load")
+    p.add_argument("--run-dir", default=None,
+                   help="write this run into output/<study>/runs/<name>/ instead of the fixed stem")
     p.add_argument("--gauge-every", type=int, default=200,
                    help="base strain gauge: sample every N steps (default 200). Reversals are "
                         "ALWAYS sampled on top of this, so the loop tips are exact")
@@ -386,4 +458,5 @@ if __name__ == "__main__":
          steps_per_mm=a.steps_per_mm, gf_factor=a.gf_factor, steel_rupture=a.steel_rupture,
          concrete_residual=a.concrete_residual, solver=a.solver, periods=a.periods,
          damping=a.damping, rate=a.rate, quasi_static=a.quasi_static, gauge_every=a.gauge_every,
-         draw_model=a.draw_model)
+         draw_model=a.draw_model, corot=a.corot, lean=a.lean, lean_basis=a.lean_basis,
+         run_dir=a.run_dir)

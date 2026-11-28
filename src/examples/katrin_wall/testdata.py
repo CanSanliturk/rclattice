@@ -173,6 +173,26 @@ PLASTIC_HINGE_LENGTH_M = (   # digitized (Fig. 15e): (top displacement mm, L_ph 
 SHEAR_TO_FLEXURE = 0.12
 
 
+# --- IBK Bericht 239 (Dazio, Wenk & Bachmann 1999), the test REPORT behind the 2009 paper (D127) ---
+# Ordered Fk-Dw record: data/wsh3_ibk239_bild425.npz, read from the VECTOR Bild 4.25 by
+# digitize_ibk.py. The force there (and in the 2009 Fig. 7) is the PISTON force Fk.
+FK_MAX_KN = 454.3            # KS46, Dw = 77.2 mm (report p. 83)
+TENDON_FORCE_KN = 630.0      # P, two external BBRV tendons, head -> anchor below the strong floor
+N_E_KN = 686.0               # total axial force above the foundation, mean (+-7), incl. self-weight
+PISTON_FRICTION_R = 0.01     # eq. 4.3: F_R = r * Fk, against the motion
+TENDON_PDELTA_FACTOR = 0.116  # eq. 4.7: Mw = (1 -/+ r) hF Fk + 0.116 P Dw  (0.116 = 1 - 1/1.132)
+ENERGY_KJ = {                # Table 4.1, on the corrected wall force Fw (eq. 4.5/4.6), whole test
+    "introduced_Ei": 388.3, "dissipated_Ed": 259.0, "Ed_over_Ei": 0.667}
+
+
+def fk_equivalent(model_shear_no_pdelta_kN, disp_mm, *, lever_mm: float = L_V) -> float:
+    """The piston force Fk the test would have shown for a model's base shear WITHOUT P-delta.
+
+    Equal base moment: M = V_model * lever = (1 -/+ r) hF Fk + 0.116 P Dw. Friction (+-1%) is left
+    out — it depends on the direction of motion — so this is the friction-free Fk."""
+    return model_shear_no_pdelta_kN - TENDON_PDELTA_FACTOR * TENDON_FORCE_KN * disp_mm / lever_mm
+
+
 def summary() -> str:
     lines = [f"{UNIT} — measured results (Dazio, Beyer & Bachmann 2009)", ""]
     lines += [f"  V_max            {STRENGTH['V_max_kN']:.0f} kN   "

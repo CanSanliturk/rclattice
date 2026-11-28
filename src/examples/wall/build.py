@@ -100,8 +100,13 @@ def wall_lattice(area: float, *, mesh_size: float = MESH, horizon: float = HORIZ
 
 
 def nonlinear_wall_lattice(area: float, *, mesh_size: float = MESH, horizon: float = HORIZON,
-                           compression: str = "crushing", gf_factor: float = 1.0):
+                           compression: str = "crushing", gf_factor: float = 1.0,
+                           strut_element: str = "Truss"):
     """The calibrated NONLINEAR RC lattice for the cyclic study: Concrete02 struts + Steel02 rebar.
+
+    `strut_element` is "Truss" (small displacement, the default every earlier run used) or
+    "corotTruss": equilibrium in the deformed shape, so the 600 kN axial load produces its P-delta
+    moment (advisor decision 2026-11-26). The axial load itself stays a constant vertical force.
 
     Strut areas still come from Aydin's ELASTIC energy balance — that calibration fixes the initial
     tangent and is unchanged by what happens after cracking.
@@ -157,6 +162,7 @@ def nonlinear_wall_lattice(area: float, *, mesh_size: float = MESH, horizon: flo
         strut_area=area,
         horizon=horizon,
         rebar_material=steel_uniaxial,
+        strut_element=strut_element,
     )
     return model
 

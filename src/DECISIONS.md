@@ -4345,3 +4345,193 @@ measured: anchoring the hoops, i.e. bond springs on longitudinal bars only, shou
 **Status.** The perfect-bond question is answered for bond along the height. The bond-slip library (D123) stays
 as is; if bond is revisited, restrict the springs to longitudinal bars (or give hoop nodes perfect bond) and add a
 base-row strain-penetration spring. No further RW2 run is launched by this entry.
+
+### D125 — 2026-11-26 — P-delta for every wall (advisor decision): corotTruss struts form an edge-buckling mechanism on SW-NC-FF, so P-delta of the constant axial load is added by a LEANING COLUMN instead (exact on a check model). Test energy dissipation by ordered loop tracing
+
+**Advisor decisions, 2026-11-26** (user's list): P-delta on all walls with the axial load kept a constant
+vertical force for now; finer digitization; energy dissipation of test and model; reanalyze SW-NC-FF,
+WSH3 and RW2 with full protocols, one run at a time.
+
+**State found.** RW2 already has P-delta (corotTruss + 378 kN). Aldemir has no axial load. SW-NC-FF
+(600 kN) and WSH3 (686 kN) used small-displacement `Truss`, so no P-delta.
+
+**corotTruss struts fail on SW-NC-FF.** `--corot` (opt-in, both walls) tracked the Truss run within 1-3%
+through the first 0.5% cycle, then the second -0.5% excursion fell to -163 / -181 kN (full run /
+diagnostic) against -216 kN, and the full run sat at ~0.63x by 1.0% drift; P-delta alone is worth
+3-5 kN there. Stopped at step 64,200 (runs/2026-11-26_cyclic_4pct_corot/STOPPED.txt).
+`diagnose_corot.py` (bottom 600 mm node history + snapshots, runs/2026-11-26_diag_corot_0p5)
+located it: the edge column at x = -500, unconfined in SW-NC-FF and tied by the web horizontals only
+every 200 mm, bows OUT between ties once its diagonals crack (edge verticals rotate 3.3-3.5 deg at
+y = 300-400, diagonals open to +0.030, edge nodes 0.25-0.65 mm outside the next column). A chain of
+pin-jointed collinear struts with cracked bracing is a mechanism only a large-displacement element
+can form; the test's first cover-crushing marker is near 1.0% drift. Same family as RW2's D114.
+
+**Leaning column.** `builders.add_leaning_column(model, top_node, axial_load, base_y, offset)`: a
+pin-ended, axially rigid corotTruss beside the wall, carrying the axial load at its head, tied to the
+loaded top node by a rigid horizontal link; its pinned foot joins the base-reaction set so the base
+shear stays the actuator force. The wall keeps its own axial load and its small-displacement struts.
+CHECK: on an elastic truss tower the base shear falls by 6.04 kN at matched displacement against
+N u / H = 6.03 kN. On SW-NC-FF to 0.5% (runs/2026-11-26_diag_lean_0p5) every excursion peak is within
+-2.4..+1.9% of the Truss run (expected P-delta -1.1..-1.9%, inside the cracking scatter) and the
+second -0.5% excursion holds -214.7 kN (0.988x). `cyclic.py --lean` on both walls; `--corot` kept,
+documented as the mechanism above.
+
+**Runs launched (detached, D111), one at a time:** SW-NC-FF `--solver dynamic --drift 0.04 --lean`
+(runs/2026-11-26_cyclic_4pct_lean, damping 0.2, ~2.5-3 days at the measured pace), then WSH3
+`--gf-factor 2 --lean`, full protocol to 92.4 mm (queue script examples/output/queue/).
+
+**Energy dissipation.** `rclattice/study/looptrace.py`: `cycle_table` / `level_table` (energy per cycle
+of any ordered series) and `trace_loops` (an ordered record from a RASTER test figure: Viterbi branch
+march between protocol reversals, envelope tips read from the image or given, previous-tip waypoint
+when cheaper, unloading-stem and loading-arrival slope rules, outer-path bias, repeat-cycle tips as
+line ends). Validated by drawing a KNOWN record as an image and tracing it: SW-NC-FF model loops at
+the figure's scale read 1.10x in total, first cycles mostly within +-15%, repeat cycles +10..+30%.
+SW-NC-FF test (Fig. 14b), levels 0.5-4.0%, two cycles each: 100.2 kN.m against 170.0 kN.m for the
+2026-08-21 Truss model run (1.70x; 1.13-1.49x to 2.5%, 1.82x at 3%, 2.72x at 4%). WSH3 (Fig. 7c,
+0.59 mm and 4.3 kN per px) and RW2 (O&W 2006 Fig. 8, dashed test separated from the dithered
+analysis line by an opening) are traced but NOT yet reliable: at WSH3's resolution the validation
+misses the first 30.8 mm cycle by 0.4x, and RW2's small levels sit in a dense overlap; Aydin's RW2
+dot cloud is unstable to how dots are joined (54 vs 38 kN.m). Scratch tracing scripts are not yet in
+the repo.
+
+### D126 — 2026-11-27 — Dissipated energy is compared on CLOSED LOOPS, not on cycles split at zero displacement. On RW2-shaped loops at the test figure's resolution the tracer over-reads by 9-10% at the large levels, consistently. RW2 model/test energy is 1.0-1.1x at matched flexural amplitude and 1.4-1.5x per protocol level
+
+**Why the split changed.** `cycle_table` cut cycles where a path crosses u = 0 upward. On a traced record
+that point is wherever the traced line happens to cross, so energy moves between neighbouring cycles
+while their sum stays right: on synthetic Hysteretic loops drawn at WSH3 Fig. 7's resolution, totals read
+1.002-1.035x but single cycles 0.26x / 2.26x. Two protocol-anchored measures now sit beside it in
+`rclattice/study/looptrace.py`: `reversals` (turning points with a hysteresis `delta`, robust to pixel
+dither and ringing), `tip_cycle_table` (+tip to +tip) and `closed_loops` (from a +tip through the next
+-tip back to the first sample at u >= u_tip). `closed_loops` is the one used for comparisons: a repeat
+cycle closes on its own tip, and a last cycle at a level is cut where it passes u_k again, dropping only
+the climb to the next level. That makes a one-cycle-per-level RUN (RW2's study protocol, `cycles = 1`,
+assumed) and a two-cycle TEST comparable loop for loop. `validate` now also returns the tip-anchored
+tables.
+
+**Tracer accuracy, measured.** (1) Synthetic pinched Hysteretic loops at WSH3 Fig. 7's px/mm and px/kN
+(scratch `val_wsh3.py`): total 1.00-1.04x for four pinching settings; per cycle within +-10% from 46.2 mm
+on for moderate pinching, but 0.5-1.7x for strong pinching and unreliable at 30.8 mm in every case.
+(2) Cyclic B (D120) drawn at O&W 2006 Fig. 8's resolution and traced: 1.099x total, +9/+10/+13% on the
+three largest loops. The excess is in the MIDDLE 60% of branches (the pinched region near u = 0, where the
+path rides an adjacent line), not at the stems or tips, and not from line width (width 5: 1.14x) or the
+outer-path bias (0.0: 1.03x total but 0.65-0.74x at the middle levels). So a traced test energy carries a
+measured +10% at RW2's large levels and SW-NC-FF's (D125: 1.10x).
+
+**RW2 result** (test = O&W Fig. 8 trace, FLEXURAL axis; model = cyclic B, applied axis, kN.m):
+
+| test level (flex) | test c1 / c2 | model loop (applied) | model at matched amplitude | matched / test (raw, /1.10) |
+|---|---|---|---|---|
+| 39.6 mm | 5.60 / 5.61 | 8.51 at 50.2 mm | 5.41 | 0.97 / 1.06 |
+| 54.4 mm | 9.82 / 9.84 | 13.85 at 67.2 mm | 9.83 | 1.00 / 1.10 |
+| 70.6 mm | 10.58 / — | (85 mm loop open: run ends) | 14.9 (extrapolated) | 1.41 / 1.55 |
+
+Per protocol level (model level k against test level k, the D118 rule for force) the ratio is 1.52 /
+1.41 at the two closed levels. The two readings bracket the answer because the figure only has the
+FLEXURAL displacement: the test's non-flexural part (18% of the applied at 2.5%, O&W Table 1 col. a vs c)
+dissipates too, so a flexural-axis test energy is a LOWER bound and per-level ratios are upper bounds.
+Test levels below 39.6 mm read 0.1-0.4 kN.m and are not resolved (the dashed test line is thicker than the
+loops).
+
+**SW-NC-FF re-read on closed loops** (Fig. 14b trace vs the 2026-08-21 Truss run, no P-delta): test 83.4
+against model 175.7 kN.m over the closed loops (2.1x; first-loop ratios 1.6 / 1.6 / 1.2 / 2.5 / 2.5 / 1.7 /
+3.5 / 2.8 at 0.5 ... 4.0%). D125's 100.2 vs 170.0 (1.70x) used the zero-crossing split, which includes the
+climbs between levels; both are kept, the closed-loop figure is the one to compare. The model's leaning-
+column run replaces the model column when it finishes.
+
+**WSH3** stays unvalidated on its own loop shape: its 61.6 mm repeat cycle is drawn on top of the first
+(22.16 / 22.16), and the 30.8 mm loops sit in a knot the 200 dpi raster does not separate. Its model
+validation waits for the `--lean` run's loops.
+
+### D127 — 2026-11-28 — WSH3's test record is now EXACT: the vector Bild 4.25 of IBK Bericht 239 gives the ordered Fk-Dw loops (27,724 points), against which the raster trace of the 2009 figure read 0.79x in total and 0.58-1.30x per loop. `closed_loops` fixed (a first loop swallowed a repeat cycle that stopped short of its tip), which moves SW-NC-FF's model/test energy from 2.1x to 1.70x. WSH3's axial load came from tendons that return only 11.6% of gravity P-delta, and in a displacement-controlled run P-delta of any kind is a post-correction of the force
+
+**Source.** Dazio, Wenk & Bachmann (1999), *Versuche an Stahlbetontragwänden unter zyklisch-statischer
+Einwirkung*, IBK Bericht 239, ETH Zürich, doi:10.3929/ethz-a-003862530 — the test report behind the 2009
+paper, downloaded 2026-11-28 by user instruction from the ETH Research Collection (open access) into
+`Literature/Shearwall/IBK239_Dazio_Wenk_Bachmann_1999/`. The record also offers an "Anhang" ZIP
+(10.41 MB, the report's CD — "Alle Messdaten sind ... auf der beigelegten CD"), NOT downloaded.
+
+**The vector record.** Bild 4.25 (report p. 84, PDF page 89) plots the piston force Fk against Dw as 42
+polylines written end-to-start in drawing order (worst junction 0.004 pt). `examples/katrin_wall/
+digitize_ibk.py` (on the new `rclattice/study/vectorfig.py`) calibrates from the page's own ticks and
+checks two independent things: the base-moment axis implies hF = 4560 mm to 1.0001, the ductility ticks
+sit at Delta_y = 15.4 mm to 1.0002. Peak Fk = +454.3 kN, the report's printed maximum to the digit. Saved
+ordered as `data/wsh3_ibk239_bild425.npz`. Whole-record integral of Fk dDw = 267.5 kN.m against the
+report's Ed = 259.0 kJ (Table 4.1, on the friction- and tendon-corrected Fw): 1.033x, the direction and
+size piston friction (r ~ 0.01, eq. 4.3) predicts. Closed loops (kN.m): 1.78 / 1.03 at 11-12 mm,
+8.27 / 5.05 at 31 mm, 14.55 / 12.13 at 46.5, 24.54 / 22.73 at 62, 36.42 / 34.26 at 78, 48.82 at 93.
+
+**The raster trace was wrong for WSH3.** On the same loops, D126's trace of the 2009 Fig. 7(c) reads
+0.579 / 1.298 (31 mm), 0.576 / 0.690 (46.5), 0.903 / 0.975 (62), 1.216 / 1.201 (78), and misses the 93 mm
+loop: 0.79x in total (212.6 vs 267.5). D126's synthetic validation at WSH3's resolution (totals
+1.00-1.04x) did not transfer to the real figure — overlapping loops, labels and the 200 dpi knot are
+not in a synthetic drawing. The vector record supersedes the trace for WSH3; the RW2 and SW-NC-FF
+traces stand, but their error is now known to be possibly larger than the synthetic +10%.
+
+**`closed_loops` fix.** A loop ran from a +tip through the next -tip back to u >= u_tip. When the repeat
+cycle stops a hair short of the first (46.48 after 46.52 mm), the first loop never closed and swallowed
+the whole repeat cycle. It now also ends at the next +tip (`closed = False`), and the reversal threshold
+must clear protocol hiccups (WSH3's night pause at KS50 leaves a 5 mm wiggle: delta 6 mm, not 3). RW2's
+D126 table is unchanged (its loops never hit the case). SW-NC-FF's model loops did (three of them): the
+model's closed-loop total drops 175.7 -> **142.1 kN.m**, test 83.4, so **1.70x, not 2.1x**; first-loop
+ratios 1.57 / 1.60 / 1.19 / 1.36 / 1.31 / 1.70 / 1.87 / 2.76 at 0.5 ... 4.0%, now rising with level.
+D126's "non-monotone model loops" were this bug.
+
+**WSH3's axial load is NOT gravity.** WSH3-6 were loaded by two external tendons from the wall head
+through the strong floor (Sec. 3.1). Tilting with the head, they push back with Ph = Dw/(1.132 hF) * P
+(eq. 4.4) while their vertical component moves with the head, so the base moment is
+Mw = (1 -/+ r) hF Fk + 0.116 P Dw (eq. 4.7/4.8): **11.6% of the P-delta moment** a gravity load of the
+same size gives (0.116 = 1 - 1/1.132; the anchor sits 600 mm below the foundation top). With P = 630 kN
+that is 1.5 kN of Fk at 92 mm, against 13.9 kN for the full 686 kN as gravity.
+
+**P-delta is a post-correction here.** The lattice keeps small-displacement Truss struts and the top is
+displacement-driven, so the leaning column cannot change the wall's deformation, only how much of the
+base moment the actuator supplies: V_lean = V_none - N u / H. On SW-NC-FF the 2026-11-26 lean run sits
+at 0.94-1.00 of (2026-08-21 no-P-delta run - N u/H) at most loop tips, with excursions 0.91 / 1.10 / 1.20
+where the older run dips — two separate runs, so crack-path scatter, not a contradiction. Consequences:
+(1) the queued WSH3 `--lean` run needs no change — any P-delta basis can be applied afterwards; the
+test-faithful one is `testdata.fk_equivalent` (subtract 0.116 P u / H from the no-P-delta shear, i.e.
+add back (N - 0.116 P) u / H to the lean shear); (2) energy is unaffected, the P-delta term being linear
+in u and so zero over a closed loop; (3) the same holds for SW-NC-FF, whose axial system the paper does
+not describe — the gravity basis there is an assumption, not a measurement. Not true for `--corot`
+struts or force control.
+
+### D128 — 2026-11-28 — The MEASURED WSH data (IBK 239's CD appendix) confirm the vector record of D127 to 0.04%: WSH3's ordered Fk-Dw-P channels are now the test reference for energy and loops
+
+Downloaded 2026-11-28 by user instruction: the "Anhang" ZIP of the IBK 239 record (10.9 MB), extracted
+under `Literature/Shearwall/IBK239_Dazio_Wenk_Bachmann_1999/Anhang_zip/extracted/` — ASCII tables only
+(40 .SSV + the same 40 as .XLS), the 21-page data-collection appendix IBK_239A.PDF and a README. LICENCE:
+the data may be used to produce illustrations substantially different from the report's, with ETH/IBK
+and the report acknowledged; the raw files stay in Literature/, `data/` holds only the three channels a
+comparison needs. Reader: `examples/katrin_wall/ibk_data.py` (`load_pp`, `load_steel`).
+
+**What is there, per wall:** `_PP` = every hard-wired channel (top/height LVDTs, the vertical edge-LVDT
+chain, the four diagonals, strain gauges on the boundary bars in the foundation) plus the computed
+piston force Fk (chamber pressures x area, friction included), Dw (mean of the two top LVDTs) and the
+MEASURED tendon force P — every tenth 2-s sample of each branch, holds at the loading points dropped;
+`_MP` = Demec gauge lengths at every loading point; `_CR` = crack widths; `STEEL/` = full coupon
+stress-strain curves for every bar size, before and after the wall tests.
+
+**Check against D127 (WSH3):** integral Fk dDw = 267.4 kN.m against the vector figure's 267.5, every
+closed loop within 1% (1.79 / 1.06, 8.31 / 5.08, 14.55 / 12.19, 24.53 / 22.78, 36.40 / 34.51, 48.80
+kN.m). With the report's own correction (eq. 4.5/4.6: r = 0.01, measured P) the wall force Fw gives
+262.2 kN.m against Table 4.1's Ed = 259.0 kJ (1.012). The tendon force held 608-643 kN (mean 626).
+`data/wsh3_ibk239_pp.npz` (disp_mm, fk_kN, tendon_kN) is the WSH3 test reference from here on; the
+vector npz of D127 stays as its independent check. The steel model already uses the paper's Table 2
+coupon values (e.g. phi12 Rm 725.5 MPa vs 723-729 in these curves), so `STEEL/` adds curve SHAPE only.
+
+### D129 — 2026-11-28 — WSH3's P-delta follows its TENDONS: the leaning column carries 0.116 x 630 = 73.1 kN, not the 686 kN axial load (user decision). `--lean-basis tendon` is the new default of `katrin_wall/cyclic.py --lean`, so the queued full-protocol run picks it up when it starts
+
+The WSH3 test's axial load was two external tendons from the wall head to an anchor 600 mm below the
+foundation top (D127). Their line of action runs from the displaced head to a point just under the
+base, so its lever arm about the base section is only Dw * 600 / (hF + 600) = 0.116 Dw: the base moment
+gains 0.116 P Dw (IBK 239 eq. 4.7), the P-delta of a DEAD load of 0.116 P. The leaning column
+(`attach_leaning_column`, new in `examples/katrin_wall/cyclic.py`) therefore carries 0.116 x 630 kN =
+73.1 kN at y = 4550 mm, the actuator height where eq. 4.7 takes Dw; the wall itself still carries its
+686 kN vertically. At 92 mm that is 1.5 kN of actuator force against 13.7 kN on the gravity basis (3%
+of the peak shear), so the choice matters little for WSH3 — but the gravity basis would have read ~3%
+low at the large cycles for a reason the test did not have. `--lean-basis gravity` keeps the old
+behaviour; `data.json` now records `lean_basis` and `lean_load_kN`. Self-weight eccentricity neglected,
+as in the report. Smoke-tested on the built model (tendon 73.1 kN / gravity 686.0 kN, +2 nodes each).
+The queue script (`examples/output/queue/2026-11-26_after_swncff_wsh3.sh`) is unchanged: it passes
+`--lean` and inherits the default. SW-NC-FF stays on the gravity basis — its paper does not describe
+the axial system (D127), and either way the basis is a post-correction (D127).

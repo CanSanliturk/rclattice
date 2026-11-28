@@ -999,6 +999,39 @@ the thin-nonlinear-beam lattice instability, D34).
   A straight-bar pull-out law on hoop legs is an artefact (real hoops are anchored by bends and hooks); if bond is
   revisited, springs on longitudinal bars only, plus a base-row strain-penetration spring (still unbuilt).
 
+- P-DELTA ON EVERY WALL + TEST ENERGY (D125/D126, advisor decisions 2026-11-26): axial load kept a CONSTANT
+  vertical force. `--corot` struts form an edge-column buckling MECHANISM on SW-NC-FF at 0.5% drift (unconfined
+  edge tied every 200 mm), so P-delta comes from a LEANING COLUMN (`builders.add_leaning_column`, `cyclic.py
+  --lean` on wall + katrin_wall; exact on a check tower, 6.04 vs N u/H = 6.03 kN). RW2 already had P-delta.
+  SW-NC-FF `--lean` full 4% run launched 2026-11-26 (runs/2026-11-26_cyclic_4pct_lean); WSH3 `--lean` full
+  protocol queued behind it (examples/output/queue/). At 2.5% the lean peaks are 0.88x the no-P-delta run and
+  1.01x the traced test tips. ENERGY: `rclattice/study/looptrace.py` traces ORDERED loops out of raster test
+  figures (Viterbi between protocol reversals) and compares on `closed_loops` (+tip -> -tip -> back to u_tip),
+  never on zero-crossing cycles (they trade energy between neighbours). Tracer error is MEASURED by drawing a
+  known record at the figure's resolution: totals 1.00-1.04x on synthetic WSH3-scale loops, +10% at RW2's and
+  SW-NC-FF's large levels, small levels unresolved. RW2 model/test energy 1.0-1.1x at matched flexural
+  amplitude, 1.4-1.5x per protocol level (the figure is the FLEXURAL axis, so test energy is a lower bound).
+  SW-NC-FF closed loops: test 83.4 vs no-P-delta model 175.7 kN.m (2.1x) — CORRECTED by D127 to 142.1 (1.70x).
+  Tracing scripts still in scratch.
+
+- WSH3 EXACT TEST RECORD + P-DELTA AS A POST-CORRECTION (D127, 2026-11-28): IBK Bericht 239 (Dazio, Wenk &
+  Bachmann 1999, the test report; Literature/Shearwall/IBK239_*) draws WSH3's Fk-Dw loops as VECTOR paths
+  (Bild 4.25, PDF p. 89). `katrin_wall/digitize_ibk.py` (+ `rclattice/study/vectorfig.py`) reads them ORDERED
+  -> `data/wsh3_ibk239_bild425.npz`; calibration self-checks hF 1.0001, Delta_y 1.0002, peak 454.3 kN exact;
+  energy 267.5 kN.m = 1.033x the report's Ed 259.0 kJ (friction). The raster trace of the 2009 figure read 0.79x
+  total / 0.58-1.30x per loop: USE THE VECTOR RECORD for WSH3. `closed_loops` bug fixed (a first loop swallowed a
+  repeat cycle stopping short of its tip; use delta >= 6 mm on WSH3 for the KS50 night-pause wiggle). WSH3's axial
+  load came from TENDONS through the strong floor: base moment Mw = hF Fk + 0.116 P Dw (eq. 4.7), i.e. 11.6% of
+  gravity P-delta (`testdata.fk_equivalent`). With small-displacement struts under displacement control a leaning
+  column changes only the actuator force (V_lean = V_none - N u/H; SW-NC-FF lean run 0.94-1.00 of that at the
+  tips), so ANY P-delta basis is applied after the run and energy is unaffected.
+  D128: the report's CD (measured data, Literature/Shearwall/IBK239_*/Anhang_zip/extracted/, reader
+  `katrin_wall/ibk_data.py`) matches the vector record to 0.04% (267.4 vs 267.5 kN.m); `data/wsh3_ibk239_pp.npz`
+  (Dw, Fk, measured tendon P) is the WSH3 test reference. Also on the CD for all six walls: LVDT chain, diagonals,
+  strain gauges, Demec, crack widths, steel coupon curves. Licence: cite ETH/IBK + the report.
+  D129: WSH3 `--lean` now defaults to `--lean-basis tendon` = a 73.1 kN leaning column (0.116 x the 630 kN
+  tendon force, eq. 4.7), not 686 kN; the queued full-protocol run inherits it. `--lean-basis gravity` = old.
+
 Not yet: the aydin_aldemir_wall replica bond run (staged: `preflight.py --bond --explicit`, then
 `run.py --elastic --bond`, then `run.py --drift 0.0025 --bond --explicit`), and its
 cyclic/gauge/replot/compare scripts; the WSH3 cyclic run itself (staged: `cyclic.py --drift 0.0102 --gf-factor 2`, and see the
