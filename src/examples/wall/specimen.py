@@ -318,13 +318,13 @@ DAMPING_RATIO = 0.2
 
 def lateral_loads(model) -> list[Load]:
     """Reference lateral pattern: a horizontal line load at the actuator level, y = 2200 mm."""
-    ids = select_nodes(model, (-LW, LW, A_SHEAR - EPS, A_SHEAR + EPS))
+    ids = select_nodes(model, (-LW, LW, A_SHEAR - EPS, A_SHEAR + EPS), kind="concrete")
     return [Load(nid, (H_REF / len(ids), 0.0)) for nid in ids]
 
 
 def control_node(model) -> int:
     """The drift control node: wall centreline at the load level (drift = u / A_SHEAR)."""
-    return select_nodes(model, (-EPS, EPS, A_SHEAR - EPS, A_SHEAR + EPS))[0]
+    return select_nodes(model, (-EPS, EPS, A_SHEAR - EPS, A_SHEAR + EPS), kind="concrete")[0]
 
 
 def base_nodes(model) -> list[int]:
@@ -355,8 +355,8 @@ def gauge_nodes(model, *, gauge: float = GAUGE_H) -> tuple[list[float], list[int
     partner above and do not belong to the section being measured.
     """
     half = LW / 2.0
-    bot = select_nodes(model, (-half - EPS, half + EPS, -EPS, EPS))
-    top = select_nodes(model, (-half - EPS, half + EPS, gauge - EPS, gauge + EPS))
+    bot = select_nodes(model, (-half - EPS, half + EPS, -EPS, EPS), kind="concrete")
+    top = select_nodes(model, (-half - EPS, half + EPS, gauge - EPS, gauge + EPS), kind="concrete")
     xb = [model.nodes[n].coords[0] for n in bot]
     xt = [model.nodes[n].coords[0] for n in top]
     if len(bot) != len(top) or max(abs(a - b) for a, b in zip(xb, xt)) > 1e-6:

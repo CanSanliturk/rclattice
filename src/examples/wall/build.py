@@ -23,8 +23,10 @@ from __future__ import annotations
 from dataclasses import replace
 
 from rclattice.builders import build_lattice_rc
+from rclattice.model import UniaxialMaterial
 from rclattice.calibration import EnergyBalanceResult, energy_balance_rectangle
 from rclattice.materials import (
+    bond_slip_plain,
     concrete_uniaxial_elastic,
     concrete_uniaxial_regularized,
     steel_uniaxial,
@@ -32,9 +34,11 @@ from rclattice.materials import (
 )
 
 from specimen import (
-    GF, GRADES, HORIZON, HW, LW, MESH, NU, TEST_UNIT, TW, check_mesh_alignment, rebars,
-    wall_problem, zone_of,
+    ANCHORAGE_DEPTH, GF, GRADES, HORIZON, HW, LW, MESH, NU, TEST_UNIT, TW, check_mesh_alignment,
+    rebars, wall_problem, zone_of,
 )
+
+ANCHOR_STIFFNESS = 1.0e6          # N/mm per hook node: a mechanical anchorage, not a friction law
 
 
 def calibrate(*, mesh_size: float = MESH, horizon: float = HORIZON) -> EnergyBalanceResult:
@@ -99,9 +103,50 @@ def wall_lattice(area: float, *, mesh_size: float = MESH, horizon: float = HORIZ
     return model
 
 
+def bar_diameter(rb) -> float:
+    """Bar diameter (mm) from the steel grade name ('phi14' -> 14.0)."""
+    name = rb.steel.name
+    if not name.startswith("phi"):
+        raise ValueError(f"cannot read a bar diameter from steel grade {name!r}")
+    return float(name[3:])
+
+
+def plain_bond_slip(*, coeff: float = 0.3, elastic: bool = False, scale: float = 1.0):
+    """D130: the `bond_slip` law for SW-NC-FF's PLAIN vertical bars.
+
+    A bar line here stands for several bars (both curtains collapsed onto one in-plane line), so
+    its bond perimeter is n * pi * d = 4 * A / d for n bars of diameter d. The bond strength follows
+    the concrete the node sits in — the test-unit cast in the wall, the stronger pedestal where the
+    bars anchor, which is where the test's rocking came from (Sahinkaya et al. 2025, Sec. 3).
+    `scale` multiplies the spring force (the limit test: a huge scale must reproduce perfect bond).
+    """
+    def _slip(rb, trib, zone=None):
+        if zone == "anchorage":
+            # D132: the 90-degree hook in the pedestal is a MECHANICAL anchorage. The paper: bars
+            # "well-anchored within the pedestal", and they reached ~1.5% strain, so the hooks held.
+            # A friction law on the hook leg let the leg slide along itself and the corner unbend
+            # (8.4 mm at 2% drift), pulling the whole bar out before it could yield.
+            return [UniaxialMaterial(0, "Elastic", (ANCHOR_STIFFNESS,))], ANCHOR_STIFFNESS
+        perimeter = 4.0 * rb.area / bar_diameter(rb)
+        mats, k0 = bond_slip_plain(GRADES[zone].fc, perimeter, trib, 0, coeff=coeff, elastic=elastic)
+        if scale != 1.0:
+            m = mats[-1]
+            if m.mtype == "Elastic":
+                m.args = (m.args[0] * scale,)
+            else:
+                m.args = tuple(v * scale if i in (0, 2, 4, 6, 8, 10) else v
+                               for i, v in enumerate(m.args))
+            k0 *= scale
+        return mats, k0
+    return _slip
+
+
 def nonlinear_wall_lattice(area: float, *, mesh_size: float = MESH, horizon: float = HORIZON,
                            compression: str = "crushing", gf_factor: float = 1.0,
-                           strut_element: str = "Truss"):
+                           strut_element: str = "Truss", bond: str = "perfect",
+                           bond_coeff: float = 0.3, bond_scale: float = 1.0,
+                           bond_transverse: float = 1.0e5, joint_ft_factor: float | None = None,
+                           anchor_hooks: bool = True):
     """The calibrated NONLINEAR RC lattice for the cyclic study: Concrete02 struts + Steel02 rebar.
 
     `strut_element` is "Truss" (small displacement, the default every earlier run used) or
@@ -138,31 +183,75 @@ def nonlinear_wall_lattice(area: float, *, mesh_size: float = MESH, horizon: flo
     runs (cracked tension-side nodes losing their lateral bracing), so it is BOTH a physical
     correction and a stabiliser; keep it modest and report it, since it is the one knob here that
     can quietly buy convergence at the price of strength.
+
+    `bond` (D130): "perfect" (default — every run before 2026-11-28) shares nodes between bars and
+    concrete; "plain" gives the VERTICAL bars (role "longitudinal": boundary + web, through the wall
+    and down their hooked anchorage in the pedestal) coincident steel nodes tied back by plain-bar
+    bond-slip springs (`plain_bond_slip`, `materials.bond_slip_plain`, tau_max = `bond_coeff` *
+    sqrt(fc)). Horizontals, ties and head bars keep perfect bond: they are anchored by hooks, and a
+    straight-bar slip law on them is an artefact (D124). The hook leg's transverse spring is what
+    anchors the bar end, standing in for the bend's bearing on the concrete.
+
+    `joint_ft_factor` (D131, default None = monolithic, every run before): a COLD JOINT at the
+    wall-pedestal interface. The wall was cast on the hardened pedestal, so the base section is a
+    construction joint with little tensile strength, which is where the test's single rocking crack
+    opened. The struts of the first row above the pedestal (0 < y_mid < mesh) get the test-unit
+    grade with f_t and G_f scaled by this factor; compression is unchanged. The paper gives no joint
+    strength, so the factor is an ASSUMPTION to vary, not data. Its compressive fracture energy
+    stays the monolithic one (the first version scaled it too, D132).
+
+    `anchor_hooks` (D132, default True; only with bond="plain"): the hook level (y <= -500, the
+    90-degree hook in the pedestal) is a mechanical anchorage — stiff springs, not the friction law.
+    False reproduces the D131 runs, whose hooks slid.
     """
+    if bond not in ("perfect", "plain"):
+        raise ValueError(f"bond must be 'perfect' or 'plain', got {bond!r}")
     if compression not in ("crushing", "elastic"):
         raise ValueError(f"compression must be 'crushing' or 'elastic', got {compression!r}")
     check_mesh_alignment(mesh_size)
 
     def material_for(zone: str, length: float):
-        if zone == "pedestal":
-            return concrete_uniaxial_elastic(GRADES[zone], 0)
-        grade = GRADES[zone]
+        if zone in ("pedestal", "anchorage"):
+            return concrete_uniaxial_elastic(GRADES["pedestal"], 0)
+        if zone == "joint":
+            base = GRADES["test-unit"]
+            grade = replace(base, name="joint", ft=base.ft * joint_ft_factor)
+            gf = GF["test-unit"] * gf_factor * joint_ft_factor
+            gfc = 250.0 * GF["test-unit"] * gf_factor     # compression UNCHANGED (D132 fix)
+        else:
+            grade = GRADES[zone]
+            gf = GF[zone] * gf_factor
+            gfc = 250.0 * gf
         if compression == "elastic":
             # Aydin: compression never crushes. Push epsU far out and hold the plateau at fc.
             grade = replace(grade, fcu=grade.fc, epsU=1.0)
-        gf = GF[zone] * gf_factor
-        return concrete_uniaxial_regularized(grade, 0, length, Gf=gf, Gfc=250.0 * gf,
+        return concrete_uniaxial_regularized(grade, 0, length, Gf=gf, Gfc=gfc,
                                              residual_ratio=0.2)
+
+    def zone_fn(x: float, y: float) -> str:
+        if joint_ft_factor is not None and 0.0 < y < mesh_size:
+            return "joint"
+        if bond == "plain" and anchor_hooks and y <= -ANCHORAGE_DEPTH + 1e-6:
+            # the hook level: bar nodes here get the anchorage spring; struts here are pedestal
+            return "anchorage"
+        return zone_of(x, y)
+
+    extra = {}
+    if bond == "plain":
+        extra = dict(bond_slip=plain_bond_slip(coeff=bond_coeff, scale=bond_scale),
+                     bond_slip_bars=lambda rb: rb.role == "longitudinal",
+                     bond_slip_transverse=bond_transverse)
 
     model, _edges = build_lattice_rc(
         wall_problem(), mesh_size,
         material_for=material_for,
-        zone_of=zone_of,
+        zone_of=zone_fn,
         rebars=rebars(),
         strut_area=area,
         horizon=horizon,
         rebar_material=steel_uniaxial,
         strut_element=strut_element,
+        **extra,
     )
     return model
 

@@ -4535,3 +4535,197 @@ as in the report. Smoke-tested on the built model (tendon 73.1 kN / gravity 686.
 The queue script (`examples/output/queue/2026-11-26_after_swncff_wsh3.sh`) is unchanged: it passes
 `--lean` and inherits the default. SW-NC-FF stays on the gravity basis — its paper does not describe
 the axial system (D127), and either way the basis is a post-correction (D127).
+
+### D130 — 2026-11-28 — SW-NC-FF gets PLAIN-BAR bond-slip on its vertical bars (user decision): coincident-node springs (D123) with a smooth-bar law, bond strength following the concrete each node sits in. Limit test passes (1.0000); at 0.05-0.15% drift slip barely matters, as the test said — the comparison that counts (0.75-2% drift, where the test was 74% rocking) needs the dynamic solver and is NOT YET RUN
+
+**Why.** SW-NC-FF is the one wall whose test was dominated by bar slip: plain bars debonded along the
+wall and out of the pedestal, and at 2.0% drift the top displacement was 74% rocking at the
+wall-pedestal interface, 20% flexure, 4% shear (Sahinkaya et al. 2025, Sec. 3.4, Fig. 21b). Perfect
+bond cannot rock, which explains the early peak (0.36 vs 1.00% drift), the post-crack overstiffness and
+the 1.70x energy (D126/D127).
+
+**What was built.** `materials.bond_slip_plain`: tau = tau_max (s/s1)^0.5 to s1 = 0.1 mm, then a FLAT
+friction plateau (no softening — plain bars have no ribs), tau_max = coeff sqrt(fc), coeff = 0.3 for
+hot-rolled bars in good bond. THOSE MODEL CODE VALUES ARE AS RECALLED, NOT VERIFIED: four sources
+were tried on 2026-11-28 (structuralcodes docs, a Frattura ed Integrita paper, Cairns 2021, a
+Krakow repository PDF); none reproduced the smooth-bar table in readable form. `coeff` is therefore a
+CLI parameter (`--bond-coeff`) to confirm, not data. Cyclic rule: unpinched, elastic unloading at the
+initial stiffness = rectangular friction loops; bond deterioration with cycling is not modelled.
+`build_lattice_rc` gains `bond_slip_bars(rebar) -> bool` (bars not chosen keep shared nodes) and calls
+the law as `bond_slip(rebar, trib, zone=zone_of(node))` (RW2's and the tests' factories take
+`zone=None`). `examples/wall/build.py nonlinear_wall_lattice(bond="plain", bond_coeff=, ...)` puts
+springs on the role-"longitudinal" bars only — boundary phi14 and web phi12, through the wall and down
+their hooked anchorage to y = -500 — with perimeter 4A/d per collapsed bar line and fc from the node's
+zone (test unit 15.1, upper 43.4, pedestal 33.7 MPa). Horizontals, head bars and ties keep perfect bond
+(D124). The hook leg's transverse springs stand in for the bend's bearing. 462 springs: 96 pedestal,
+243 test unit, 123 upper; 1,767 -> 2,229 nodes. `pushover.py` gains `--bond`, `--bond-coeff`,
+`--run-dir`; `cyclic.py` gains `--bond`, `--bond-coeff`; both record them. The SW-NC-FF drive, control,
+lateral-load and gauge selections are now `kind="concrete"` (D83) — identical on perfect-bond models.
+
+**Checks (`examples/wall/bond_check.py`, runs/2026-11-28_bond_check_static_0p3pct).** Uncracked
+lateral stiffness: perfect 64,888 N/mm; springs x1e4 with a stiff transverse 64,888 (1.0000, the limit
+test); plain law 64,044 (0.987). Static pushover, perfect / plain: shear 65.9 / 64.7 kN at 0.05%,
+121.2 / 115.9 at 0.10%, 155.5 / 144.4 at 0.15%; rocking share (the test's method: rotation across a
+100 mm gauge straddling the interface minus the curvature over the 250 mm above it, times the 2200 mm
+load height, over the drive displacement) 5.0 / 5.3%, 6.1 / 5.5%, 8.8 / 7.0%. The plain model's static
+run stalls at 0.168% — the friction plateau's zero tangent — which is why this wall runs dynamic. At
+these drifts the test was flexure-dominated too; the claim to test is the 0.75-2% range, with
+`bond_check.py --solver dynamic`.
+
+### D131 — 2026-11-28 — SW-NC-FF rocking needs BOTH a weak cold joint at the wall-pedestal interface AND weak plain-bar bond: either alone gives little. With bond 0.15 sqrt(fc) and a joint at 0.1 f_t the model reaches 50% rocking at 2% drift (test 74%), but loses strength (peak 185 kN smoothed vs the test's 212.6, 155.8 kN at 1.5%). D130's "rocking shares" were a measurement artefact and are withdrawn
+
+**Pushovers to 2.0% (HHT via `run_cyclic_dynamic`, as the cyclic; runs/2026-11-28_bond_*).** The
+first dynamic check used the Newmark pushover runner, which has no numerical damping: it rang and
+diverged at 0.85% drift with a spurious 662 kN spike (runs/2026-11-28_bond_check_dynamic_2pct, VOID);
+`pushover.py --solver dynamic` had only ever been used to 0.3%. On HHT: perfect bond peaks at 222 kN
+(1 ms-free 200-sample average) at ~0.5%, holds 199 kN at 2.0%; plain bond at 0.3 sqrt(fc) 218 kN, 189
+kN at 2.0% (last step failed). Three variants (user decision): **joint** = `nonlinear_wall_lattice(
+joint_ft_factor=0.1)`, the first strut row above the pedestal (0 < y_mid < 50) with f_t and G_f x 0.1
+— an ASSUMED cold-joint strength, the paper gives none; **bond 0.15** = half the recalled Model Code
+value (= its 'other bond conditions' row).
+
+| variant | interface slip at 2% (tension edge / comp. edge) | rocking at 2% | shear 0.5 / 1.0 / 1.5% (kN) |
+|---|---|---|---|
+| bond 0.3 + joint | +1.01 / -0.78 mm | final field lost (last step failed) | 216.2 / 207.2 / 202.0 |
+| bond 0.15 | +9.10 / -6.65 mm | -7% (slip spread, no base rotation) | 184.9 / 178.5 / 159.4 |
+| bond 0.15 + joint | +9.71 / -6.42 mm | **50%** (10.1 mrad of the test's 14.8) | 185.0 / 175.5 / 155.8 |
+| test | | 74% | peak 212.6 at 1.0% |
+
+**Reading.** Bond strength controls SLIP (0.3 -> 1 mm, 0.15 -> 9 mm, the order of the test's ~12 mm
+opening), and the joint controls WHERE the rotation goes: without it the slip spreads into cracking up
+the wall, with it the rotation concentrates at the base. The cost is strength: at bond 0.15 the wall
+peaks at 0.87x the test and falls to 0.79x by 1.5%, where the test held ~197 kN. Why is open — the
+compression-side bars slip too (-6.4 mm), and whether the tension bars still reach yield has not been
+checked. NOT a calibration: two unmeasured parameters moved by hand.
+
+**Measurement correction.** D130's rocking share straddled y = -50..+50 (half in the rigid pedestal)
+and subtracted 100 mm of the curvature above with the wrong sign, so its 5-24% "rocking" for the
+monolithic models was a bending artefact and the joint runs printed impossible negative values.
+`bond_check.rocking_share` now takes the rotation across the first row above the pedestal (y = 0..50)
+minus the curvature from y = 50..300 over 50 mm; the numbers above are recomputed from the saved final
+field.
+
+### D132 — 2026-11-28 — Why D131's rocking wall lost strength: its bars never yielded, because the HOOKS SLID (a friction law on a mechanical anchorage), and the compressed toe crushed. Hooks are now anchored; the joint keeps its compressive fracture energy
+
+**Diagnosis from the saved 2% fields (no new run).** Bond 0.15, with and without the joint: the tension
+boundary bar peaks at 1.0-1.1 permil strain against a yield strain of 1.48 permil — the bars NEVER
+yielded — while it slipped almost uniformly through the pedestal (+8.8 mm at the hook, +9.1-9.7 mm at the
+interface): the whole bar pulled out. The hook leg slid along itself (ux +8.35 mm at every leg node) and
+the corner node moved diagonally (+8.4, +9.4 mm), because the leg's along-bar spring carried the weak
+friction law and the corner's spring, oriented on the 45-degree bisector, did too. A bar that pulls out
+carries only the friction along it (~2/3 of its yield force here), which caps the base moment.
+Separately the compressed toe crushed in a diagonal band (-145 permil at x = 500, y = 50-100; -132 and
+-64 permil further up and inward; the 50 mm crushing strain is 30 permil). The joint row itself stayed
+below 1 permil in compression, so the D131 joint bug (below) did not drive these results.
+**The paper contradicts the sliding hook:** "All longitudinal reinforcement was continuous ... and was
+well-anchored within the pedestal" and SW-NC-FF's bars reached ~0.015 strain, so they anchored and
+yielded. It also confirms the cold joint: the concrete was cast in three stages (pedestal, test unit,
+upper section).
+
+**Fixes (`examples/wall/build.py`).** `anchor_hooks=True` (default, bond="plain" only): bar nodes at the
+hook level (y <= -500, leg + corner; 42 nodes) get a stiff elastic spring (1e6 N/mm) instead of the
+friction law — the bend bearing on the concrete. `anchor_hooks=False` reproduces D131. The joint row now
+keeps the monolithic compressive fracture energy (G_fc = 250 G_f of the test unit; D131's version scaled
+it by the joint factor, giving a 5 permil crushing strain instead of 30). Rerun needed before any number
+of D131 is reused.
+
+### D133 — 2026-11-30 — SW-NC-FF bond-slip with ANCHORED hooks (D132), pushed to 2%: strength is right, rocking is not — the base opens early and its share then FALLS with drift, the opposite of the test. Monotonic friction bond cannot produce progressive debonding
+
+Two dynamic pushovers (HHT, `bond_check.py --solver dynamic --joint 0.1`, hooks anchored, to 2% drift),
+`runs/2026-11-28_bond_anchored_joint0p1_c0p15_2pct` and `..._c0p3_2pct`. Both failed on the LAST step
+(converged=False at 2.000%), so their final fields are zero: no bar-yield or toe check at 2%.
+
+| drift | V, coeff 0.3 (kN) | V, coeff 0.15 (kN) | test tip (kN) | rocking 0.3 | rocking 0.15 |
+|---|---|---|---|---|---|
+| 0.2% | 163 | 157 | — | 22% | 35% |
+| 0.5% | 216 | 206 | 202 | 20% | 27% |
+| 0.75% | 209 | 208 | 201 | 16% | 28% |
+| 1.0% | 201 | 205 | 203 | 11% | 21% |
+| 1.5% | 199 | 190 | 199 | 5% | 11% |
+| 1.9% | — | 186 | 186 (2.0%) | — | — |
+
+(shear smoothed; rocking by the D131-corrected measure.) Base slip at the end: +0.52 / -0.45 mm
+(coeff 0.3), +0.87 / -0.82 mm (coeff 0.15), against ~12 mm of base opening in the test at 2%.
+
+**Reading.** D131's sliding hooks gave rocking (50% at 2%) and lost the strength (156-185 kN); anchored
+hooks give the strength and lose the rocking. Neither gives the test's pair — strength held AND 74%
+rocking at 2%. The paper's mechanism is PROGRESSIVE debonding: ~25 cycles over 11 levels before 2%
+wear the plain-bar bond down and free a long bar length to stretch at the base. A monotonic push cannot
+wear bond, and `bond_slip_plain` is a non-degrading friction plateau, so the opening that forms early is
+overtaken by distributed cracking and flexure as drift grows.
+
+**Working position (recommended; user's "ok" 2026-11-30, to be confirmed with the advisor): stop the bond
+work here and document it.** SW-NC-FF stays the
+plain-bar limit case: perfect bond and anchored bond-slip both give the right strength; rocking, and
+with it the loop shape and the 1.7x energy over-read (D134), need cyclic bond degradation this model
+does not have. A cyclically degrading smooth-bar law (or an explicit debonded length) is possible
+further work — to raise with the advisor — and would be a FIT of unmeasured parameters (bond strength,
+joint strength, wear rate), to be stated as such. The MC2010 smooth-bar coefficient (0.3) is still
+unverified against the code text.
+
+### D134 — 2026-11-30 — SW-NC-FF full 4% cyclic WITH P-delta (leaning column, D125) finished: tips within 0.89-1.17x the traced test over 0.5-4% (no P-delta: 0.91-1.40x), energy 1.75x the test (no P-delta 1.70x). P-delta fixes the late-drift strength and leaves the energy alone
+
+`runs/2026-11-26_cyclic_4pct_lean`: 461,861 steps, 211,317 s (58.7 h), converged, residual displacement
+0.00 mm, raw peak +231.8 / -227.4 kN. Scored against the traced test loops
+(`wall/data/swncff_fig14b_loops.npz`) and the no-P-delta run (`output/wall/low_damping`). Tip force =
+first cycle at each level, max over +/-3 samples about the reversal; energy = `closed_loops`
+(delta 3 mm, min amplitude 9 mm), 15 loops each.
+
+| level | test tip +/- (kN) | lean / test +/- | no P-delta / test +/- | energy, test (kN.m, two cycles) | lean | lean/test |
+|---|---|---|---|---|---|---|
+| 0.5% | +202 / -198 | 1.07 / 1.08 | 1.09 / 1.10 | 0.9, 0.8 | 1.4, 1.0 | 1.41 |
+| 0.75% | +201 / -200 | 1.04 / 1.03 | 1.05 / 1.06 | 2.0, 1.3 | 3.4, 2.6 | 1.86 |
+| 1.0% | +203 / -204 | 0.97 / 0.96 | 1.01 / 1.01 | 4.2, 3.6 | 5.2, 4.4 | 1.23 |
+| 1.5% | +197 / -201 | 0.92 / 0.94 | 0.99 / 1.02 | 6.3, 6.1 | 9.0, 7.4 | 1.33 |
+| 2.0% | +185 / -187 | 0.96 / 0.98 | 1.05 / 1.06 | 8.7, 7.6 | 11.6, 10.4 | 1.35 |
+| 2.5% | +174 / -171 | 0.89 / 0.97 | 0.91 / 1.05 | 9.1, 8.7 | 15.2, 13.4 | 1.60 |
+| 3.0% | +152 / -144 | 1.08 / 1.12 | 1.22 / 1.31 | 9.6, 5.8 | 18.5, 16.8 | 2.29 |
+| 4.0% | +141 / -133 | 1.14 / 1.17 | 1.39 / 1.40 | 8.9 | 25.8 | 2.90 |
+
+Totals: test 83.4, lean 146.0 (1.75x), no P-delta 142.1 kN.m (1.70x); lean/no-P-delta 1.03.
+
+**Reading.** P-delta is worth what D127 said it would be: it lowers the tips by ~N u/H and pulls the
+3-4% levels from 1.2-1.4x to 1.08-1.17x; the energy does not move (1.03x), since under displacement
+control the leaning column only shifts the actuator force. The remaining gaps are the bond ones of
+D133: the test's loops pinch and self-centre on debonded plain bars, ours are fat (energy 1.2-1.4x up
+to 2%, 2.3-2.9x at 3-4% where the test also loses strength to bar buckling and core crushing). The
+tracer over-reads large test loops by up to ~10% (D126), so the true ratios are slightly higher.
+The WSH3 `--lean` (tendon basis, D129) full protocol started automatically 2026-11-29 10:18
+(`katrin_wall/runs/2026-11-29_cyclic_full_gf2_lean`, pid 21880).
+
+### D135 — 2026-11-30 — Facts sheet charts redrawn with the FINER test records (advisor item 2), from a script kept in the repo; D134's tip ratios restated on SMOOTHED model tips (0.88-1.15x with P-delta, 0.87-1.36x without)
+
+**Why.** The advisor asked on 24 Nov for finer digitized points. In the facts sheet the test was a fat
+pixel cloud (RW2, Aldemir: every pixel of a thick drawn line) or a 7-13 point backbone (WSH3,
+SW-NC-FF). The scripts that drew those charts were scratch files and are gone.
+
+**What.** `examples/doc/facts_sheet_figures.py` draws nine charts into `examples/output/facts_sheet/`
+from the runs' own data: RW2 against the ORDERED trace of Orakcal & Wallace (2006) Fig. 8; Aldemir
+against its Fig. 10(b) cloud THINNED to the centre of the drawn line (ridge of the distance transform,
+15,500 -> 1,049 points; no ordered trace exists for it); WSH3 against the MEASURED record of IBK
+Bericht 239; SW-NC-FF against the ordered trace of Fig. 14(b), for the best run and for the P-delta
+run. Loop charts overlay the full test loops; "tips" charts compare first-cycle loop tips per level.
+The harness `data.json` files (0.1-2.5 GB) are read once by memory map into
+`examples/output/facts_sheet/cache/*.npz` — RW2's cyclic B cache was seeded from the series
+extracted for D120. Colours follow the dataviz reference palette (validated).
+
+**Correction to D134 (superseding its tip ratios, not its conclusion).** D134 read each model tip as
+the largest of 7 raw samples about the reversal. A 20%-damped dynamic-relaxation run rings by about
++/-20 kN, so that reads the crest. With the tip taken as the MEAN of the last 60 samples before the
+reversal (two fundamental periods, 0.4 mm of travel on a flat branch):
+
+| run | tips / test over 0.5-4% | at 3-4% drift |
+|---|---|---|
+| with P-delta (zeta 0.2) | 0.88-1.15 (D134 said 0.89-1.17) | 1.07-1.15 |
+| without P-delta, like-for-like twin (zeta 0.2) | 0.87-1.36 (D134: 0.91-1.40) | 1.21-1.36 |
+| documented best run, no P-delta (zeta 0.8) | 0.98-1.37 | 1.25-1.37 |
+
+The reading is unchanged: P-delta removes most of the late-drift over-strength. Use the smoothed
+numbers. Also, D134's "energy 1.2-1.4x up to 2%" holds at the 1.0-2.0% levels only; the two smallest
+levels read 1.41x (0.5%) and 1.86x (0.75%), where the traced test loops are least resolved.
+
+**Facts sheet** (https://claude.ai/artifact/PppVEeCEPfGEw1Ka4PeiRK): the eight comparison charts
+replaced, a ninth added (SW-NC-FF with P-delta, shear smoothed over 61 samples for display), a new
+"Advisor meeting" section (1 Dec 2026; previous meeting 24 Nov 2026; the five items and what was done
+on each), and the stale run states brought up to 30 Nov. The meeting was on 24 Nov (`meetings.md`);
+the sheet's two "(advisor, 26 Nov)" headings carried the day the notes were shared and were corrected.

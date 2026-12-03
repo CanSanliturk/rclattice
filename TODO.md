@@ -1,4 +1,59 @@
-# TODO — RC shear wall (SW-NC-FF) study
+# Next steps — as of 2026-11-30
+
+Written after the 24 Nov advisor meeting items were worked through (D125-D134). The older SW-NC-FF
+list from August follows below, unchanged.
+
+## Running
+
+- [ ] **WSH3 full protocol with P-delta (tendon basis, D129)** —
+      `src/examples/output/katrin_wall/runs/2026-11-29_cyclic_full_gf2_lean`, pid 21880, started
+      29 Nov 10:18. 19.9% (102,400 of 513,652 steps) on 30 Nov 21:36; 141-187 h left at the
+      measured rates, i.e. roughly 6-8 Dec, later if the laptop sleeps. Status:
+      `bash src/examples/output/queue/status.sh`.
+
+## When WSH3 finishes
+
+- [ ] Score it against the MEASURED record `katrin_wall/data/wsh3_ibk239_pp.npz`: tip force per
+      level and closed-loop energy (`looptrace.closed_loops`, delta 6 mm). Test loops to match:
+      1.79/1.06, 8.31/5.08, 14.55/12.19, 24.53/22.78, 36.40/34.51, 48.80 kN.m (total 267.5).
+      Record as the next D-entry.
+
+## Facts sheet (https://claude.ai/artifact/PppVEeCEPfGEw1Ka4PeiRK)
+
+- [x] SW-NC-FF P-delta run added (D134/D135): tips 0.88-1.15x the test on smoothed tips, energy 1.75x.
+- [x] Bond-slip finding (D133) added, one paragraph under the new "Advisor meeting" section.
+- [x] Comparison charts redrawn with the finer test records, 30 Nov (D135). Script:
+      `src/examples/doc/facts_sheet_figures.py` -> `src/examples/output/facts_sheet/`.
+- [x] "Advisor meeting" section added for 1 Dec (previous meeting 24 Nov, items and actions).
+- [x] Sections numbered in a hierarchy, a Contents list with page numbers added (30 Nov). The page
+      numbers refer to the A4 PDF export and go stale on any edit: export again, run
+      `src/examples/doc/facts_sheet_pages.py <pdf>` and correct the list. Last export:
+      `src/examples/doc/out/Lattice_Wall_Results_Facts_Sheet_2026-11-30.pdf`.
+- [ ] Add WSH3 once scored (loops chart, tips chart and energy against the measured record).
+- [ ] Aldemir has no ordered test trace; needs the figure of the 2017 ACI paper.
+
+## To raise with the advisor
+
+- [ ] SW-NC-FF as the plain-bar limit case: is a cyclically degrading smooth-bar bond law (a fit of
+      unmeasured parameters) in scope, or is "strength yes, rocking and energy no" the result?
+- [ ] P-delta under displacement control only shifts the actuator force by N u/H (D127), so it can
+      be applied after a run. Is that acceptable in place of reruns?
+- [ ] WSH3's axial load was tendons through the floor: 11.6% of gravity P-delta (D129). Agreed?
+- [ ] SW-NC-FF's axial-load system is not described in the paper — can Kutay hoca say how it was
+      applied?
+- [ ] RW2 already carries P-delta and its energy is compared (D126); is a rerun wanted at all?
+      Its test record is on the flexural-displacement axis (D118), so test energy is a lower bound.
+- [ ] The smooth-bar bond coefficient (0.3 sqrt(fc), Model Code 2010 as recalled) needs checking
+      against the code text.
+
+## Housekeeping
+
+- [ ] Commit D130-D134 (bond-slip springs for SW-NC-FF, `bond_check.py`, decision log) — on request.
+- [ ] Teams recurring meeting setup (from the 24 Nov notes; yours).
+
+---
+
+# Older list (2026-08-16) — RC shear wall (SW-NC-FF) study
 
 Open items as of 2026-08-16. The elastic calibration (D47) and the cyclic machinery are working;
 what remains is documentation, tests, and one unresolved question about the specimen itself.

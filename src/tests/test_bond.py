@@ -185,7 +185,7 @@ def test_rigid_bond_reduces_to_perfect_bond():
 def _slip_factory(scale=1.0, elastic=True):
     from rclattice.materials import bond_slip_mc2010
 
-    def make(rb, trib):
+    def make(rb, trib, zone=None):
         mats, k0 = bond_slip_mc2010(CONC.fc, 30.0, trib, 0, elastic=elastic)
         if scale != 1.0:
             mats[-1].args = (mats[-1].args[0] * scale,)
@@ -213,3 +213,39 @@ def test_bond_slip_reduces_to_perfect_bond_and_is_softer():
     real = _tip_stiffness(_build(bond_slip=_slip_factory()))
     assert abs(stiff / perfect - 1.0) < 1e-3, f"stiff springs give {stiff / perfect:.4f}x perfect bond"
     assert real <= perfect * 1.0001, f"bond-slip made the model STIFFER: {real / perfect:.4f}x"
+
+
+# --- D130: per-bar selection, the zone at the node, and the plain-bar law ------------------------
+
+def test_bond_slip_bars_selects_bars_and_passes_the_zone():
+    """`bond_slip_bars` limits the springs to the chosen bars (the rest keep shared nodes), and
+    the law is told the concrete zone at each node."""
+    seen = []
+    base = _slip_factory()
+
+    def law(rb, trib, zone=None):
+        seen.append(zone)
+        return base(rb, trib, zone=zone)
+
+    model = _build(bond_slip=law, bond_slip_bars=lambda rb: rb.role == "longitudinal")
+    springs = [e for e in model.elements if e.etype == "zeroLength"]
+    assert len(springs) == len(model.steel_nodes) == 5        # the vertical bar only
+    assert seen and all(z == "w" for z in seen)
+    none = _build(bond_slip=law, bond_slip_bars=lambda rb: False)
+    assert not any(e.etype == "zeroLength" for e in none.elements) and not none.steel_nodes
+    assert len(none.elements) == len(_build().elements)        # identical to perfect bond
+
+
+def test_plain_bar_law_rises_then_holds_a_flat_plateau():
+    """Plain bars: tau_max = coeff sqrt(fc) at s1, then a FLAT friction plateau (no softening)."""
+    import math
+
+    from rclattice.materials import bond_slip_plain
+    fc, per, trib = 25.0, 40.0, 50.0
+    (m,), k0 = bond_slip_plain(fc, per, trib, 7, coeff=0.3)
+    f_a, s_a, f_1, s_1, f_3, s_3 = m.args[:6]
+    f_max = 0.3 * math.sqrt(fc) * per * trib
+    assert m.mtype == "Hysteretic" and m.id == 7
+    assert math.isclose(f_1, f_max) and math.isclose(f_3, f_max) and s_1 == 0.1 and s_3 > s_1
+    assert math.isclose(f_a, f_max * (s_a / 0.1) ** 0.5) and math.isclose(k0, f_a / s_a)
+    assert m.args[6:12] == tuple(-v for v in m.args[:6])        # symmetric

@@ -75,8 +75,9 @@ def build_lattice_rc(
     bond_horizon: "float | None" = None,
     bond_mass_share: float = 0.1,
     i_accept_the_known_bond_defect: bool = False,
-    bond_slip: "Callable[[Rebar, float], tuple[list[UniaxialMaterial], float]] | None" = None,
+    bond_slip: "Callable[..., tuple[list[UniaxialMaterial], float]] | None" = None,
     bond_slip_transverse: float = 1.0e5,
+    bond_slip_bars: "Callable[[Rebar], bool] | None" = None,
 ) -> tuple[Model, EdgeNodes]:
     """RC lattice builder (D19/D20, Stage 2): per-zone, length-regularized concrete struts +
     steel rebar struts.
@@ -120,6 +121,12 @@ def build_lattice_rc(
     `trib_length` is the bar length the node carries (half of each adjacent segment); k0 is the
     law's initial stiffness, recorded in `model.spring_stiffness` for `critical_time_step`. Supports
     propagate to the steel nodes (D83) and `bond_mass_share` applies, exactly as for the ring.
+    The law is called as `bond_slip(rebar, trib_length, zone=zone)`, `zone` being `zone_of` at the
+    bar node, so the bond strength can follow the concrete the bar sits in (D130: a plain bar
+    pulling out of a stronger pedestal). `bond_slip_bars(rebar) -> bool` picks the bars that get
+    springs; the rest keep perfect bond on shared nodes (default None = every bar, as before).
+    D124 is why: a straight-bar pull-out law on hoop legs is an artefact, since hoops are anchored
+    by their bends.
 
     BOND (D72, optional — default OFF, i.e. perfect bond as before).
 
@@ -220,8 +227,9 @@ def build_lattice_rc(
             steel_tag[gid] = mats[-1].id
             tag = max(m.id for m in mats) + 1
         chain = rebar_node_chain(coords, rb.path, rebar_tol)
+        slip_this = bond_slip is not None and (bond_slip_bars is None or bond_slip_bars(rb))
 
-        if bond_material is None and bond_slip is None:
+        if bond_material is None and not slip_this:
             # Perfect bond (D13): the bar's struts run on the concrete nodes themselves.
             bar_nodes = [c + 1 for c in chain]
         else:
@@ -238,7 +246,7 @@ def build_lattice_rc(
             model.add_element(eid, strut_element, (a, b), (rb.area, steel_tag[gid]), kind=rb.role)
             eid += 1
 
-        if bond_slip is not None:
+        if slip_this:
             # D123: one zeroLength per bar node, local x along the bar, local y across it.
             pts = coords[chain]
             seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
@@ -246,9 +254,10 @@ def build_lattice_rc(
                 trib = 0.5 * ((seg[k - 1] if k > 0 else 0.0) + (seg[k] if k < len(seg) else 0.0))
                 d = pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]
                 d = d / float(np.linalg.norm(d))
-                key = (id(rb), round(trib, 6))
+                zone = zone_of(float(pts[k][0]), float(pts[k][1]))
+                key = (id(rb), round(trib, 6), zone)
                 if key not in bond_mat_cache:
-                    bmats, k0 = bond_slip(rb, trib)
+                    bmats, k0 = bond_slip(rb, trib, zone=zone)
                     bmats = list(bmats)
                     id_map = {m.id: tag + i for i, m in enumerate(bmats)}
                     for bmat in bmats:

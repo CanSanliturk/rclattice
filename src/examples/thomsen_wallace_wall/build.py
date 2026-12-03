@@ -174,7 +174,7 @@ def wall_lattice(
         if bond:
             raise ValueError("bond (horizon ring) and bond_slip are two bond schemes; pass one")
 
-        def _slip(rb, trib):
+        def _slip(rb, trib, zone=None):
             d_bar = math.sqrt(4.0 * (rb.area / 2.0) / math.pi)        # two bars per line
             return bond_slip_mc2010(GRADES["wall"].fc, 2.0 * math.pi * d_bar, trib, 0, elastic=not nonlinear)
         extra = dict(bond_slip=_slip)

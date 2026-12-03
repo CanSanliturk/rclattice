@@ -51,8 +51,16 @@ def main(*, compression: str = "crushing", drift: float = 0.02, mesh_size: float
          horizon: float = HORIZON, gf_factor: float = 1.0, solver: str = "static",
          periods: float | None = None, damping: float = DAMPING_RATIO,
          rate: float = QUASI_STATIC_RATE, quasi_static: bool = True,
-         gauge_every: int = 20) -> None:
+         gauge_every: int = 20, bond: str = "perfect", bond_coeff: float = 0.3,
+         run_dir: str | None = None) -> None:
+    global OUT
+    if run_dir:
+        # Own directory per run (the fixed stem would overwrite the archived pushover, D70).
+        OUT = OUT / "runs" / run_dir
     OUT.mkdir(parents=True, exist_ok=True)
+    if run_dir:
+        import sys
+        (OUT / "command.txt").write_text(" ".join(sys.argv) + "\n")
 
     cal = calibrate(mesh_size=mesh_size, horizon=horizon)
     report_calibration(cal, mesh_size=mesh_size, horizon=horizon)
@@ -60,7 +68,12 @@ def main(*, compression: str = "crushing", drift: float = 0.02, mesh_size: float
         print(f"tension stiffening: Gf scaled x{gf_factor:g}")
 
     model = nonlinear_wall_lattice(cal.area, mesh_size=mesh_size, horizon=horizon,
-                                   compression=compression, gf_factor=gf_factor)
+                                   compression=compression, gf_factor=gf_factor,
+                                   bond=bond, bond_coeff=bond_coeff)
+    if bond != "perfect":
+        n_spr = sum(1 for e in model.elements if e.etype == "zeroLength")
+        print(f"bond: {bond} (D130), tau_max = {bond_coeff:g} sqrt(fc), {n_spr} bond-slip springs "
+              f"on the vertical bars")
     struts = sum(1 for e in model.elements if e.kind not in ("longitudinal", "stirrup"))
     print(f"nonlinear lattice (compression={compression}): {len(model.nodes)} nodes, "
           f"{struts} concrete struts + {len(model.elements) - struts} rebar struts")
@@ -78,7 +91,7 @@ def main(*, compression: str = "crushing", drift: float = 0.02, mesh_size: float
         # Dynamic relaxation (D22/D46): the whole load-level row is driven by an imposed ramp, slow
         # enough that inertia is negligible, so the recorded curve is quasi-static — but the mass
         # and damping regularize the softening instability that stops the static solver dead.
-        drive = select_nodes(model, (-LW, LW, A_SHEAR - EPS, A_SHEAR + EPS))
+        drive = select_nodes(model, (-LW, LW, A_SHEAR - EPS, A_SHEAR + EPS), kind="concrete")
         res = run_pushover_dynamic(model, control_node=ctrl, control_dof=1, target=target,
                                    drive_nodes=drive, base_nodes=base,
                                    periods_to_target=periods if periods is not None else 12.0,
@@ -175,6 +188,7 @@ def main(*, compression: str = "crushing", drift: float = 0.02, mesh_size: float
             "drift_pct": [u / A_SHEAR * 100.0 for u in res["disp"]],
             "shear_kN": [v / 1e3 for v in res["shear"]],
             "compression": compression, "solver": solver, "mesh": mesh_size, "horizon": horizon,
+            "bond": bond, "bond_coeff": bond_coeff if bond != "perfect" else None,
             "gauge": gauge.payload(res, gx),
         }))
         print(f"saved raw response to {datapath}")
@@ -212,7 +226,14 @@ if __name__ == "__main__":
                    help="skip the inertia+damping measurement (one extra reaction sum per step)")
     p.add_argument("--gauge-every", type=int, default=20,
                    help="base strain gauge: sample every N steps (default 20)")
+    p.add_argument("--bond", choices=("perfect", "plain"), default="perfect",
+                   help="'plain' = plain-bar bond-slip springs on the vertical bars (D130)")
+    p.add_argument("--bond-coeff", type=float, default=0.3,
+                   help="plain-bar bond strength tau_max = coeff * sqrt(fc) (default 0.3, unverified MC value)")
+    p.add_argument("--run-dir", default=None,
+                   help="write this run into output/wall/runs/<name>/ instead of the fixed stem")
     a = p.parse_args()
     main(compression=a.compression, drift=a.drift, mesh_size=a.mesh, horizon=a.horizon,
          gf_factor=a.gf_factor, solver=a.solver, periods=a.periods, damping=a.damping,
-         rate=a.rate, quasi_static=a.quasi_static, gauge_every=a.gauge_every)
+         rate=a.rate, quasi_static=a.quasi_static, gauge_every=a.gauge_every,
+         bond=a.bond, bond_coeff=a.bond_coeff, run_dir=a.run_dir)

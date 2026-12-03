@@ -112,6 +112,7 @@ def main(*, compression: str = "crushing", drift: float = 0.01, mesh_size: float
          damping: float = DAMPING_RATIO, rate: float = QUASI_STATIC_RATE,
          quasi_static: bool = True, gauge_every: int = 200,
          draw_model: bool = False, corot: bool = False, lean: bool = False,
+         bond: str = "perfect", bond_coeff: float = 0.3,
          run_dir: str | None = None) -> None:
     global OUT
     if run_dir:
@@ -135,7 +136,11 @@ def main(*, compression: str = "crushing", drift: float = 0.01, mesh_size: float
 
     model = nonlinear_wall_lattice(cal.area, mesh_size=mesh_size, horizon=horizon,
                                    compression=compression, gf_factor=gf_factor,
-                                   strut_element=strut_element)
+                                   strut_element=strut_element, bond=bond, bond_coeff=bond_coeff)
+    if bond != "perfect":
+        n_spr = sum(1 for e in model.elements if e.etype == "zeroLength")
+        print(f"bond: {bond} (D130), tau_max = {bond_coeff:g} sqrt(fc), {n_spr} bond-slip springs "
+              f"on the vertical bars")
     struts = sum(1 for e in model.elements if e.kind not in ("longitudinal", "stirrup"))
     print(f"nonlinear lattice (compression={compression}): {len(model.nodes)} nodes, "
           f"{struts} concrete struts + {len(model.elements) - struts} rebar struts")
@@ -180,7 +185,7 @@ def main(*, compression: str = "crushing", drift: float = 0.01, mesh_size: float
     if solver == "dynamic":
         # Dynamic relaxation through the whole reversing history (D49). A static path-follower
         # cannot cross the softening instability of a cracking lattice; mass and damping can.
-        drive = select_nodes(model, (-LW, LW, A_SHEAR - EPS, A_SHEAR + EPS))
+        drive = select_nodes(model, (-LW, LW, A_SHEAR - EPS, A_SHEAR + EPS), kind="concrete")
 
         def report(i, n, u, s):
             print(f"    step {i:6d}/{n}  drift {u / A_SHEAR:+7.3%}  shear {s / 1e3:+8.1f} kN"
@@ -268,6 +273,7 @@ def main(*, compression: str = "crushing", drift: float = 0.01, mesh_size: float
         "dynamic_share": contam,
         "gauge": gauge.payload(res, gx),
         "strut_element": strut_element, "pdelta": "corot" if corot else ("lean" if lean else "none"),
+        "bond": bond, "bond_coeff": bond_coeff if bond != "perfect" else None,
         "converged": res["converged"], "steps": res.get("steps"), "elapsed_s": elapsed,
     }))
     print(f"saved raw response to {datapath}")
@@ -373,6 +379,10 @@ if __name__ == "__main__":
     p.add_argument("--lean", action="store_true",
                    help="P-delta of the constant axial load by a leaning column; the lattice keeps its "
                         "small-displacement Truss struts (see rclattice.builders.add_leaning_column)")
+    p.add_argument("--bond", choices=("perfect", "plain"), default="perfect",
+                   help="'plain' = plain-bar bond-slip springs on the vertical bars (D130)")
+    p.add_argument("--bond-coeff", type=float, default=0.3,
+                   help="plain-bar bond strength tau_max = coeff * sqrt(fc) (default 0.3, unverified MC value)")
     p.add_argument("--run-dir", default=None,
                    help="write this run into output/<study>/runs/<name>/ instead of the fixed stem")
     p.add_argument("--gauge-every", type=int, default=200,
@@ -383,4 +393,5 @@ if __name__ == "__main__":
     main(compression=a.compression, drift=a.drift, mesh_size=a.mesh, horizon=a.horizon,
          steps_per_mm=a.steps_per_mm, gf_factor=a.gf_factor, solver=a.solver, periods=a.periods,
          damping=a.damping, rate=a.rate, quasi_static=a.quasi_static, gauge_every=a.gauge_every,
-         draw_model=a.draw_model, corot=a.corot, lean=a.lean, run_dir=a.run_dir)
+         draw_model=a.draw_model, corot=a.corot, lean=a.lean, bond=a.bond,
+         bond_coeff=a.bond_coeff, run_dir=a.run_dir)

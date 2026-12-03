@@ -614,3 +614,48 @@ def bond_slip_mc2010(
             -f_a, -s_first, -f_max, -s1, -f_f, -s3,
             1.0, 1.0, 0.0, 0.0, 0.0)
     return [UniaxialMaterial(tag, "Hysteretic", args)], k0
+
+
+def bond_slip_plain(
+    fc: float,
+    perimeter: float,
+    trib_length: float,
+    tag: int,
+    *,
+    elastic: bool = False,
+    coeff: float = 0.3,
+    s1: float = 0.1,
+    alpha: float = 0.5,
+    s_first: float = 0.02,
+    s_end: float = 50.0,
+) -> tuple[list[UniaxialMaterial], float]:
+    """Bond-slip FORCE-SLIP spring for a PLAIN (smooth, hot-rolled) bar node, D130.
+
+    Plain bars have no ribs to bear on the concrete: bond is adhesion and then friction, so the law
+    rises steeply to tau_max at a tiny slip and then holds a FLAT friction plateau — no softening
+    to a residual, unlike the ribbed law of `bond_slip_mc2010`:
+        tau = tau_max (s/s1)^alpha  for s <= s1,   tau = tau_max  beyond,   tau_max = coeff sqrt(fc).
+    DEFAULTS coeff = 0.3, s1 = 0.1 mm, alpha = 0.5 are the fib Model Code smooth-bar values for
+    hot-rolled bars in good bond conditions AS RECALLED (MC90 Table 3.1.2 / MC2010 Table 6.1-2; the
+    'other bond conditions' row halves coeff). THEY ARE NOT VERIFIED against the code text: on
+    2026-11-28 no readable source reproducing the table could be reached. Treat `coeff` as the
+    parameter to confirm, not as data. fc is the MEAN strength, as in `bond_slip_mc2010`.
+
+    `Hysteretic` takes three backbone points: (s_first, tau(s_first)), (s1, tau_max), (s_end,
+    tau_max) — the power-law rise kept to its first point, then the plateau, flat to s_end and
+    beyond. Unloading is elastic at the initial stiffness and loops are unpinched, which gives
+    rectangular friction loops; real plain-bar bond also degrades with cycling, and that is NOT
+    modelled (no cyclic calibration, cf. D123). `elastic=True` returns the initial stiffness as a
+    linear spring. Returns (materials, k0); units N, mm, MPa.
+    """
+    tau_max = coeff * math.sqrt(fc)
+    f_of = perimeter * trib_length                       # N per MPa of bond stress
+    f_max = tau_max * f_of
+    f_a = f_max * (s_first / s1) ** alpha
+    k0 = f_a / s_first
+    if elastic:
+        return [UniaxialMaterial(tag, "Elastic", (k0,))], k0
+    args = (f_a, s_first, f_max, s1, f_max, s_end,
+            -f_a, -s_first, -f_max, -s1, -f_max, -s_end,
+            1.0, 1.0, 0.0, 0.0, 0.0)
+    return [UniaxialMaterial(tag, "Hysteretic", args)], k0

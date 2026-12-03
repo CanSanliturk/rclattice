@@ -1032,6 +1032,13 @@ the thin-nonlinear-beam lattice instability, D34).
   D129: WSH3 `--lean` now defaults to `--lean-basis tendon` = a 73.1 kN leaning column (0.116 x the 630 kN
   tendon force, eq. 4.7), not 686 kN; the queued full-protocol run inherits it. `--lean-basis gravity` = old.
 
+- SW-NC-FF PLAIN-BAR BOND-SLIP (D130, 2026-11-28): `nonlinear_wall_lattice(bond="plain")` / `--bond plain` puts
+  D123 coincident-node springs on the VERTICAL bars only (`build_lattice_rc(bond_slip_bars=)`, law gets the node's
+  `zone`), `materials.bond_slip_plain` = rise to tau_max = coeff sqrt(fc) at 0.1 mm then a flat friction plateau.
+  coeff 0.3 is the Model Code smooth-bar value AS RECALLED, UNVERIFIED (`--bond-coeff`). Limit test 1.0000; static
+  check to 0.17% shows little slip (as the test); the 0.75-2% comparison (test: 74% rocking at 2%) needs
+  `examples/wall/bond_check.py --solver dynamic` — not yet run.
+
 Not yet: the aydin_aldemir_wall replica bond run (staged: `preflight.py --bond --explicit`, then
 `run.py --elastic --bond`, then `run.py --drift 0.0025 --bond --explicit`), and its
 cyclic/gauge/replot/compare scripts; the WSH3 cyclic run itself (staged: `cyclic.py --drift 0.0102 --gf-factor 2`, and see the
