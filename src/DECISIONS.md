@@ -4809,4 +4809,18 @@ natural next test, on a PUSHOVER (hours), not on another multi-week cyclic.
   The same D47/D133 limitation, now shown in the test's own strain measure.
 - **Not done:** Fig. 15c (compressive strain up the boundary) and Fig. 16 (rotation up the height)
   need the boundary LVDT chain recorded — a new run.
+- **Cross-check on the D131-D133 bond-slip pushovers (no new run).** Their `data.json` keeps the
+  final field (`disps_final` + `coords`) at +2.0%, so the same six-point profile can be read there
+  (rows y = 0 / 250, lowest node id per coordinate = the concrete node). MONOTONIC final states
+  against the test's cyclic first tip, so indicative only:
+  - sliding hooks (pre-D132: `bond_c0p15`, `bond_joint0p1_c0p15`): the profile turns STRAIGHT like the
+    test's; tension edge +0.037 / +0.039 = **0.84-0.89x** the test's +0.044; base rotation 0.90 of
+    drift (test 0.78). But the compression edge is still 2.4x and the compression zone ~415 mm deep
+    (test ~220), and these are the variants that lost strength (D131: 185 vs 212.6 kN) because their
+    hooks slid.
+  - anchored hooks (D132/D133, the physical anchorage): back to the perfect-bond picture — tension
+    edge +0.0065-0.0088, rotation 0.39-0.42 of drift.
+  So the measured profile needs the bars to PULL OUT at the base, which only the unphysical sliding
+  hook gave; with anchored hooks the friction bond cannot do it (D133's open problem, now visible in
+  the test's own strain measure).
 
