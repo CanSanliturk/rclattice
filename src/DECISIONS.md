@@ -4729,3 +4729,84 @@ replaced, a ninth added (SW-NC-FF with P-delta, shear smoothed over 61 samples f
 "Advisor meeting" section (1 Dec 2026; previous meeting 24 Nov 2026; the five items and what was done
 on each), and the stale run states brought up to 30 Nov. The meeting was on 24 Nov (`meetings.md`);
 the sheet's two "(advisor, 26 Nov)" headings carried the day the notes were shared and were corrected.
+
+### D136 — 2026-12-08 — WSH3 full-protocol cyclic WITH tendon P-delta STOPPED at 42% (step 215,800 of 513,652, after the 1.35% level): it reproduces the August 1.02% run to within 3% at every tip, so neither the tendon P-delta nor the D68 mesher fix changes WSH3's answer; the model peaks at 0.90x the test and its strength falls at every level from 0.68% while the test holds. WSH3's "0.950x" headline was a ringing crest
+
+**Run.** `examples/output/katrin_wall/runs/2026-11-29_cyclic_full_gf2_lean/` — `cyclic.py --gf-factor 2
+--lean` (tendon basis, D129: a 73.1 kN leaning column; the wall keeps N = 686 kN), fixed mesher (D68),
+the test's full 6-level protocol to 2.03%. Launched 2026-11-29 10:18 CET, stopped by the user
+2026-12-08 12:34 (+03) after 9.0 days of wall clock, of which the Mac slept roughly half (lid closed,
+battery flat twice). Awake pace fell from 0.6-1.7 steps/s in the early levels to 0.24 at 1.35%
+(45,061 Newton failures, each a sub-step rescue, densest around zero load). At that pace the rest was
+~14 days of awake time. **The runner has no interrupt handling and writes `data.json` only at the end,
+so the dense history (LVDT chain, base curvature, every-step shear) is LOST**; the record is
+`console.log`, one sample per 200 steps (about 1 mm of travel). `examples/katrin_wall/score_console.py`
+(new) scores such a log against the IBK 239 record; its output is `scores_from_console.json` there.
+
+**Tips, model / test** (extreme within +/-2 samples of each reversal; a few kN of error):
+
+| level | cycle 1 (+ / -) | cycle 2 (+ / -) |
+|---|---|---|
+| 0.25% | 1.117 / 1.125 | 1.060 / 1.060 |
+| 0.68% | 0.966 / 0.924 | 0.953 / 0.961 |
+| 1.02% | 0.878 / 0.876 | 0.900 / 0.889 |
+| 1.35% | 0.836 / 0.847 | 0.820 / (not reached) |
+
+Model tips fall level on level — 403, 396, 378, 355 kN — while the test holds 420-452 kN to 2.03%.
+Highest model force 406.5 kN = **0.895x** the test's 454.3. Expected at 2.03% (a projection, not a
+result): 0.75-0.80x.
+
+**Against the August 1.02% run** (no P-delta, pre-D68 mesher, `runs/2026-08-25_cyclic_1p02_gf2/`):
+every tip through 1.02% within 3%, energy within ~10%. So the two changes are immaterial for WSH3,
+as expected before the run: tendon P-delta is N_lean*u/H = 1.0 kN at 1.35% (and LOWERS the force);
+the D68 links were worth ~1% elastically and, it now turns out, nothing measurable nonlinearly.
+This closes the D68 CAUTION for WSH3.
+
+**Closed-loop energy** (`looptrace.closed_loops`, delta 3 mm model / 6 mm test; rough, ~1 mm samples):
+first cycles 0.40x (0.25%), 0.81x (0.68%), 1.03x (1.02%), 0.71x (1.35%); repeat cycles 0.08x,
+0.52x, 0.90x. The model dissipates too little at small drift and in repeat cycles, and at 1.35% the
+narrower loop follows the lower force.
+
+**Correction.** CLAUDE.md and D67 quote the August run's peak as "+431/-434 kN = 0.950 of test".
+That is the RAW maximum of a 20%-damped dynamic-relaxation series, i.e. a ringing crest. Smoothed
+over 61 samples (the D135 practice) the same run peaks at +406.7/-396.1 kN = **0.90x** — identical
+to this run. Quote 0.90x for WSH3.
+
+**Reading.** The WSH3 shortfall is a large-drift STRENGTH LOSS after 0.68% drift, the same signature
+RW2 had before D115/D119 (compressed corner releasing; boundary concrete crushing to the 0.2 f'c
+floor). Those fixes (hoops tied to the edge node line; boundary compressive fracture energy) are the
+natural next test, on a PUSHOVER (hours), not on another multi-week cyclic.
+
+### D137 — 2026-12-08 — SW-NC-FF base strain profile at the test's LVDT points (advisor item 2 Dec)
+
+- **Context (advisor, 2 Dec):** "sw wall -> lvdt points strain profile drawing". Read as: reproduce
+  the paper's Fig. 15d — average vertical strain of the six base LVDTs (x = 65 / 240 / 415 / 585 /
+  760 / 935 mm, 250 mm gauge, Fig. 10) at each drift level — from the model, and compare.
+- **Half of it existed (D63):** the model's 250 mm base gauge on the 50 mm grid, saved in every
+  cyclic run's `_data.json`. So NO new analysis: `wall/lvdt_profile.py` samples the 26 Nov 4% run
+  (`runs/2026-11-26_cyclic_4pct_lean`, P-delta by leaning column) at the six LVDT points, at the FIRST
+  tip of each level, and draws test | model | overlay. Negative-drift tips match the figure's
+  leftward load arrow with no mirroring (test x = model x + 500); the positive tips agree closely.
+- **Test record:** `wall/digitize_fig15.py` reads Fig. 15d (an embedded 300 dpi raster on p. 14) at
+  native pixels, calibrated on its own ticks (uniformity checked). 1.5/2.0/2.5% by colour, 1.0% by
+  continuity; the value at each marker is a straight-line fit on each side, which agree to
+  <= 0.0006 strain. The thin sub-1% lines merge on the compression half, so they are kept only at
+  x = 760 / 935 and their levels (0.75 / 0.5 / 0.3) are INFERRED by order. Self-check: neutral-axis
+  depth 195-219 mm at 1.0-2.0% against the paper's "close to 200 mm".
+- **Result, first cycles (model/test):**
+  - compression edge (x = 65): **2.0-2.6x** the test (-0.0103 / -0.0159 / -0.0217 / -0.0350 against
+    -0.0040 / -0.0063 / -0.0109 / -0.0138 at 1.0 / 1.5 / 2.0 / 2.5%);
+  - tension edge (x = 935): **0.33 / 0.26 / 0.21 / 0.08x** at the same levels (test +0.019 to +0.058);
+  - the middle (x = 240-585) stays within +-0.003 at every level: the model's compression sits in the
+    outer ~240 mm and the section between barely strains — not a plane section. (A zero-crossing
+    "neutral axis" of the model profile is therefore ill-defined and is not quoted.)
+  - base rotation over the gauge (least-squares slope x 250 mm) as a share of drift: test **0.65 /
+    0.70 / 0.78 / 0.82**, model **0.41 / 0.39 / 0.40 / 0.35**. The test's figure is the paper's
+    rocking (74-76% at 2%, Fig. 21) read through its own instrument.
+- **Reading.** The test's base LVDTs straddle the wall-pedestal interface, so on the tension side
+  they read the base-crack opening where the plain bars slip (14 mm at 2.5%); the perfect-bond model
+  cannot open it and gets its drift by flexure instead, crushing its compression toe 2-2.6x harder.
+  The same D47/D133 limitation, now shown in the test's own strain measure.
+- **Not done:** Fig. 15c (compressive strain up the boundary) and Fig. 16 (rotation up the height)
+  need the boundary LVDT chain recorded — a new run.
+

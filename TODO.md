@@ -1,22 +1,30 @@
-# Next steps — as of 2026-11-30
+# Next steps — as of 2026-12-08
 
 Written after the 24 Nov advisor meeting items were worked through (D125-D134). The older SW-NC-FF
 list from August follows below, unchanged.
 
-## Running
+## Stopped
 
-- [ ] **WSH3 full protocol with P-delta (tendon basis, D129)** —
-      `src/examples/output/katrin_wall/runs/2026-11-29_cyclic_full_gf2_lean`, pid 21880, started
-      29 Nov 10:18. 19.9% (102,400 of 513,652 steps) on 30 Nov 21:36; 141-187 h left at the
-      measured rates, i.e. roughly 6-8 Dec, later if the laptop sleeps. Status:
-      `bash src/examples/output/queue/status.sh`.
+- [x] **WSH3 full protocol with P-delta (tendon basis, D129)** — STOPPED 8 Dec at 42% (after the
+      1.35% level), see D136. Equals the August 1.02% run within 3%; peak 0.90x the test; strength
+      falls every level from 0.68%. Scores: `runs/2026-11-29_cyclic_full_gf2_lean/scores_from_console.json`
+      (`src/examples/katrin_wall/score_console.py`). No data.json (the runner saves only at the end).
+- [ ] Turn Mac sleep back on: `sudo pmset -a disablesleep 0` (set 8 Dec for this run).
+- [ ] Candidate next WSH3 step (not started): RW2's corner/boundary fixes (D115/D119) on a pushover.
+- [ ] Runner gap: `cyclic.py` keeps the history in memory and writes it only at the end; a stopped run
+      loses it. Periodic or on-signal saving would have kept the LVDT/curvature data here.
 
-## When WSH3 finishes
+## 2 Dec advisor items (meetings.md)
 
-- [ ] Score it against the MEASURED record `katrin_wall/data/wsh3_ibk239_pp.npz`: tip force per
-      level and closed-loop energy (`looptrace.closed_loops`, delta 6 mm). Test loops to match:
-      1.79/1.06, 8.31/5.08, 14.55/12.19, 24.53/22.78, 36.40/34.51, 48.80 kN.m (total 267.5).
-      Record as the next D-entry.
+- [x] **SW-NC-FF LVDT strain profile, model vs test (D137).** Paper Fig. 15d digitized
+      (`src/examples/wall/digitize_fig15.py` -> `wall/data/swncff_fig15d.npz`) and the 26 Nov 4%
+      run's saved gauge sampled at the six LVDT points (`wall/lvdt_profile.py`, no new analysis).
+      Figure: `src/examples/output/wall/runs/2026-11-26_cyclic_4pct_lean/wall_lvdt_profile_vs_test.png`.
+- [ ] Fig. 15c (compressive strain up the boundary) and Fig. 16 (rotation up the height): need the
+      boundary LVDT chain recorded, i.e. a NEW run. Ride along with the next SW-NC-FF run.
+- [ ] SW-NC-FF with concrete E, linear compression, no tensile strength, rebar continuous.
+- [ ] Shake-table test (recent publication) instead of quasi-static cyclic.
+- [ ] Model a local failure mode.
 
 ## Facts sheet (https://claude.ai/artifact/PppVEeCEPfGEw1Ka4PeiRK)
 
@@ -29,7 +37,8 @@ list from August follows below, unchanged.
       numbers refer to the A4 PDF export and go stale on any edit: export again, run
       `src/examples/doc/facts_sheet_pages.py <pdf>` and correct the list. Last export:
       `src/examples/doc/out/Lattice_Wall_Results_Facts_Sheet_2026-11-30.pdf`.
-- [ ] Add WSH3 once scored (loops chart, tips chart and energy against the measured record).
+- [ ] Add WSH3 from the stopped run (D136): tips to 1.35%, rough energy; peak 0.90x. Fix any "0.95x"
+      WSH3 headline in the sheet (a ringing crest, D136).
 - [ ] Aldemir has no ordered test trace; needs the figure of the 2017 ACI paper.
 
 ## To raise with the advisor

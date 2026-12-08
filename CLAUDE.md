@@ -513,7 +513,7 @@ Built incrementally; the elastic verification slice and the nonlinear RC studies
   number is a weak proxy — at L ~ 4e-9 the regularized tension branch is a FLAT PLASTIC PLATEAU that
   never fails (Ets = f_t^2*L/2Gf ~ 0), so those were ~109 spurious plastic ties at the wall-foundation
   interface, not rigid links. The WSH3 1.02% run nevertheless COMPLETED on the pre-fix mesher
-  (143,443 steps, 21.7 h, peak +431/-434 kN = 0.950 of test, base curvature 0.99 of test) and is
+  (143,443 steps, 21.7 h, peak +431/-434 kN = 0.950 of test RAW — a ringing crest; 0.90x smoothed, D136 — base curvature 0.99 of test) and is
   archived under `examples/output/katrin_wall/runs/2026-08-25_cyclic_1p02_gf2/`.
   **`wall` and `katrin_wall` scripts write to a FIXED stem, so completed runs there are archived
   under `examples/output/<study>/runs/<date>_<what>/` BEFORE anything else is run — see
@@ -1032,12 +1032,25 @@ the thin-nonlinear-beam lattice instability, D34).
   D129: WSH3 `--lean` now defaults to `--lean-basis tendon` = a 73.1 kN leaning column (0.116 x the 630 kN
   tendon force, eq. 4.7), not 686 kN; the queued full-protocol run inherits it. `--lean-basis gravity` = old.
 
+- WSH3 FULL PROTOCOL + TENDON P-DELTA, STOPPED (D136, 2026-12-08): stopped at 42% after the 1.35% level
+  (~14 more days of awake time). Tips equal the August 1.02% run within 3%, so tendon P-delta (~1 kN) and
+  the D68 mesher fix change nothing for WSH3. Peak 0.90x the test; tips 1.06-1.13 / 0.92-0.97 / 0.88-0.90 /
+  0.82-0.85x at 0.25 / 0.68 / 1.02 / 1.35%: strength falls every level from 0.68% while the test holds.
+  Energy (rough) 0.71-1.03x on first cycles from 0.68%. No data.json (the runner saves only at the end):
+  score a console.log with `katrin_wall/score_console.py`. Next lever: RW2's corner/boundary fixes on a pushover.
+
 - SW-NC-FF PLAIN-BAR BOND-SLIP (D130, 2026-11-28): `nonlinear_wall_lattice(bond="plain")` / `--bond plain` puts
   D123 coincident-node springs on the VERTICAL bars only (`build_lattice_rc(bond_slip_bars=)`, law gets the node's
   `zone`), `materials.bond_slip_plain` = rise to tau_max = coeff sqrt(fc) at 0.1 mm then a flat friction plateau.
   coeff 0.3 is the Model Code smooth-bar value AS RECALLED, UNVERIFIED (`--bond-coeff`). Limit test 1.0000; static
   check to 0.17% shows little slip (as the test); the 0.75-2% comparison (test: 74% rocking at 2%) needs
   `examples/wall/bond_check.py --solver dynamic` — not yet run.
+- SW-NC-FF LVDT STRAIN PROFILE vs TEST (D137, 2026-12-08): paper Fig. 15d digitized
+  (`wall/digitize_fig15.py`) and the 26 Nov 4% run's saved D63 gauge sampled at the test's six LVDT
+  points (`wall/lvdt_profile.py`, no new run). Model/test at first-cycle tips 1.0-2.5%: compression
+  edge 2.0-2.6x, tension edge 0.33-0.08x, middle flat; base rotation over the gauge 0.35-0.41 of drift
+  vs the test's 0.65-0.82 — the test's LVDTs straddle the interface and read the plain-bar rocking the
+  perfect-bond model lacks. Fig. 15c/16 (up the height) need a new run.
 
 Not yet: the aydin_aldemir_wall replica bond run (staged: `preflight.py --bond --explicit`, then
 `run.py --elastic --bond`, then `run.py --drift 0.0025 --bond --explicit`), and its
